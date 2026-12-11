@@ -38,7 +38,7 @@
             groovyjar*;version="[2.2,3)",
             groovyx.net.http*;resolution:=optional,
         </openicf.osgi.import.defaults>
-        <openicf.osgi.embed />
+        <openicf.osgi.embed>ssh-connector,jsch,bcprov-jdk18on</openicf.osgi.embed>
     </properties>
     <dependencies>
         <dependency>

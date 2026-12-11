@@ -17,13 +17,23 @@
 
 package org.forgerock.openicf.connectors.ssh;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
 import com.jcraft.jsch.ChannelShell;
+import com.jcraft.jsch.HostKey;
 import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.JSchException;
+import com.jcraft.jsch.JSchHostKeyException;
 import com.jcraft.jsch.Session;
 import expect4j.Expect4j;
+import org.identityconnectors.common.StringUtil;
 import org.identityconnectors.common.logging.Log;
 import org.identityconnectors.common.security.GuardedString;
+import org.identityconnectors.framework.common.exceptions.ConfigurationException;
 import org.identityconnectors.framework.common.exceptions.ConnectorException;
 
 /**
@@ -99,19 +109,47 @@ public class SSHConnection {
         }
     }
 
+    static Session createSession(JSch jsch, String user, String host, int port, String knownHostsFile)
+            throws JSchException {
+        Path knownHosts = StringUtil.isBlank(knownHostsFile)
+                ? Paths.get(System.getProperty("user.home"), ".ssh", "known_hosts")
+                : Paths.get(knownHostsFile);
+        try (InputStream input = Files.newInputStream(knownHosts)) {
+            jsch.setKnownHosts(input);
+        } catch (IOException | JSchException e) {
+            throw new ConfigurationException("Cannot load SSH known_hosts file " + knownHosts, e);
+        }
+
+        Session session = jsch.getSession(user, host, port);
+        session.setConfig("StrictHostKeyChecking", "yes");
+        session.setDaemonThread(true);
+        return session;
+    }
+
+    static void connect(JSch jsch, Session session, int timeout) throws JSchException {
+        try {
+            session.connect(timeout);
+        } catch (JSchHostKeyException e) {
+            HostKey hostKey = session.getHostKey();
+            if (hostKey == null) {
+                throw e;
+            }
+            throw new JSchException(e.getMessage() + " (presented " + hostKey.getType() + " host key "
+                    + hostKey.getFingerPrint(jsch) + ")", e);
+        }
+    }
+
     protected ChannelShell createPasswordConnection(final String host, final int port, final String user) {
         final JSch jsch = new JSch();
         try {
+            session = createSession(jsch, user, host, port, configuration.getKnownHostsFile());
             configuration.getPassword().access(new GuardedString.Accessor() {
                 @Override
                 public void access(char[] clearChars) {
                     try {
-                        session = jsch.getSession(user, host, port);
                         session.setPassword(new String(clearChars));
-                        session.setConfig("StrictHostKeyChecking", "no");
-                        session.setDaemonThread(true);
                         logger.info("Connecting to {0}:{1}", host, port);
-                        session.connect(configuration.getConnectionTimeout() * 1000);
+                        connect(jsch, session, configuration.getConnectionTimeout() * 1000);
                         logger.ok("Connected");
                     } catch (JSchException e) {
                         logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
@@ -131,6 +169,7 @@ public class SSHConnection {
     private ChannelShell createPubKeyConnection(final String host, final int port, final String user) {
         final JSch jsch = new JSch();
         try {
+            session = createSession(jsch, user, host, port, configuration.getKnownHostsFile());
             configuration.fetchPrivateKey().access(new GuardedString.Accessor() {
                 @Override
                 public void access(final char[] privateKey) {
@@ -140,11 +179,8 @@ public class SSHConnection {
                             try {
                                 jsch.addIdentity("SSHConnector", charsToBytes(privateKey),
                                         null, charsToBytes(passphrase));
-                                session = jsch.getSession(user, host, port);
-                                session.setConfig("StrictHostKeyChecking", "no");
-                                session.setDaemonThread(true);
                                 logger.info("Connecting to {0}:{1}", host, port);
-                                session.connect(configuration.getConnectionTimeout() * 1000);
+                                connect(jsch, session, configuration.getConnectionTimeout() * 1000);
                                 logger.ok("Connected");
                             } catch (JSchException e) {
                                 logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());

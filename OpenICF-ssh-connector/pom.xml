@@ -23,7 +23,7 @@
   ~ your own identifying information:
   ~ "Portions Copyrighted [year] [name of copyright owner]"
   ~
-  ~ Portions Copyrighted 2018-2025 3A Systems, LLC
+  ~ Portions Copyrighted 2018-2026 3A Systems, LLC
 -->
 
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
@@ -44,6 +44,7 @@
         <connectorClass>SSHConnector</connectorClass>
         <framework.compatibilityVersion>1.5</framework.compatibilityVersion>
         <framework.releaseVersion>2.0</framework.releaseVersion>
+        <openicf.osgi.embed>jsch,bcprov-jdk18on</openicf.osgi.embed>
     </properties>
     <dependencies>
          <dependency>
@@ -64,16 +65,32 @@
                     <groupId>net.sourceforge.tcljava</groupId>
                     <artifactId>com.springsource.tcl.lang.jacl</artifactId>
                 </exclusion>
+                <exclusion>
+                    <groupId>com.jcraft</groupId>
+                    <artifactId>jsch</artifactId>
+                </exclusion>
             </exclusions>
         </dependency>
         <dependency>
-            <groupId>com.jcraft</groupId>
+            <groupId>com.github.mwiede</groupId>
             <artifactId>jsch</artifactId>
-            <version>0.1.54</version>
+            <version>2.28.8</version>
+        </dependency>
+        <!-- Ed25519 support in JSch on Java 11. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-core</artifactId>
+            <version>2.17.1</version>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -21,6 +21,7 @@
   ! CCPL HEADER END
   !
   !      Copyright 2011-2015 ForgeRock AS
+  !      Portions Copyright 2026 3A Systems, LLC.
   !
 -->
 <chapter xml:id="install-org.forgerock.openicf.connectors-kerberos-connector-${project.version}"
@@ -39,7 +40,40 @@
     <!--This chapter is written manually for each connector -->
     <section xml:id="before-you-install-org.forgerock.openicf.connectors-kerberos-connector-${project.version}">
         <title>Before You Install the ${project.name}</title>
-        <para></para>
+        <para>
+            Before installing or upgrading the connector, provision an OpenSSH
+            <filename>known_hosts</filename> file containing independently
+            verified host keys for the SSH servers the connector uses. The file
+            must be readable by the account running the connector JVM. For a
+            remote connector, place the file on the Java Connector Server.
+        </para>
+        <para>
+            The connector reads <filename>.ssh/known_hosts</filename> under the
+            JVM's <literal>user.home</literal> directory by default. Set the
+            <literal>knownHostsFile</literal> configuration property to use a
+            different path. A missing or unreadable file prevents the connector
+            from connecting. The connector rejects unknown or changed host keys.
+        </para>
+        <para>
+            Use the host name and port configured for the connector when
+            collecting the server's keys. Supported choices include Ed25519,
+            ECDSA, and RSA with SHA-2 signatures. RSA keys still use the
+            <literal>ssh-rsa</literal> entry type in
+            <filename>known_hosts</filename>. Servers that offer only RSA/SHA-1
+            signatures need a supported host key algorithm before the upgrade.
+        </para>
+        <para>
+            For example, collect the server's available keys with
+            <command>ssh-keyscan -p &lt;port&gt; -t ed25519,ecdsa,rsa &lt;host&gt;</command>.
+            Compare each fingerprint against a trusted source before adding the
+            key to <filename>known_hosts</filename>. The connection error reports
+            the presented key type and fingerprint when available, so you can
+            compare them against the verified key.
+        </para>
+        <para>
+            Install the packaged connector bundle. It includes the SSH
+            client and its own cryptography libraries for Ed25519 on Java 11.
+        </para>
     </section>
 
     <section xml:id="connector-install-org.forgerock.openicf.connectors-kerberos-connector-${project.version}">

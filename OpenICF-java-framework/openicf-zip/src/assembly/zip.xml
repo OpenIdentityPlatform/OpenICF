@@ -21,6 +21,8 @@
  with the fields enclosed by brackets [] replaced by
  your own identifying information:
  "Portions Copyrighted [year] [name of copyright owner]"
+
+ Portions Copyright 2026 3A Systems, LLC.
 -->
 <assembly xmlns="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
  xsi:schemaLocation="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.2 http://maven.apache.org/xsd/assembly-1.1.2.xsd">
@@ -88,6 +90,7 @@
                 <include>com.google.guava:*</include>
                 <include>commons-daemon:*</include>
                 <include>com.github.cverges:expect4j</include>
+                <include>org.apache.servicemix.bundles:org.apache.servicemix.bundles.oro</include>
                 <include>org.apache.httpcomponents:*</include>
                 <include>org.apache.tomcat:*</include>
                 <include>net.sf.supercsv:*</include>

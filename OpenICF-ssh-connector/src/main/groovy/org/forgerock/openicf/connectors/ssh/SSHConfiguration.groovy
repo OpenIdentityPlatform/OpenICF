@@ -67,6 +67,8 @@ public class SSHConfiguration extends ScriptedConfiguration {
      */
     private int port = 22;
 
+    private String knownHostsFile;
+
     /**
      * The user to authenticate with.
      */
@@ -328,6 +330,16 @@ public class SSHConfiguration extends ScriptedConfiguration {
         this.throwOperationTimeoutException = throwOperationTimeoutException;
     }
 
+    @ConfigurationProperty(order = 16, displayMessageKey = "knownHostsFile.display",
+            groupMessageKey = "basic.group", helpMessageKey = "knownHostsFile.help")
+    public String getKnownHostsFile() {
+        return knownHostsFile;
+    }
+
+    public void setKnownHostsFile(String knownHostsFile) {
+        this.knownHostsFile = knownHostsFile;
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -425,20 +437,16 @@ public class SSHConfiguration extends ScriptedConfiguration {
         Expect4j expect4j = null;
 
         try {
-            final Session session = jsch.getSession(getUser(), getHost(), getPort());
+            final Session session = SSHConnection.createSession(jsch, getUser(), getHost(), getPort(),
+                    getKnownHostsFile());
 
             getPassword().access(new GuardedString.Accessor() {
                 public void access(char[] clearChars) {
                     session.setPassword(new String(clearChars));
-                    java.util.Hashtable<Object, Object> config =
-                            new java.util.Hashtable<Object, Object>();
-                    config.put("StrictHostKeyChecking", "no");
-                    session.setConfig(config);
-                    session.setDaemonThread(true);
 
                     try {
                         logger.info("Connecting to {0}:{1}", getHost(), getPort());
-                        session.connect();
+                        SSHConnection.connect(jsch, session, session.getTimeout());
                         logger.ok("Connected");
                     } catch (JSchException e) {
                         logger.error("Unable to connect to {0}:{1}: {2}", getHost(), getPort(), e.getMessage());
