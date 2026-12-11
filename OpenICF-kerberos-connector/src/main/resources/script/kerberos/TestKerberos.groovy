@@ -12,11 +12,12 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 package openicf.kerberos.scripts
 
-import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
+import org.forgerock.openicf.connectors.kerberos.KadminCommand
 import org.forgerock.openicf.connectors.kerberos.KerberosConfiguration
 import org.forgerock.openicf.misc.scriptedcommon.OperationType
 import org.identityconnectors.common.logging.Log
@@ -56,7 +57,7 @@ if (!promptReady(2)) {
 }
 log.info("Prompt ready...")
 
-def command = new CommandLineBuilder(kadmin.cmd).q("list_policies").p(kadmin.user).build()
+def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "list_policies")
 
 log.info("Command is {0}", command)
 

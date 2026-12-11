@@ -12,12 +12,13 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 
 package openicf.kerberos.scripts
 
-import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
+import org.forgerock.openicf.connectors.kerberos.KadminCommand
 import org.forgerock.openicf.connectors.kerberos.KerberosConfiguration
 import org.forgerock.openicf.connectors.ssh.SSHConnection
 import org.forgerock.openicf.misc.scriptedcommon.OperationType
@@ -74,6 +75,8 @@ switch (operation) {
 
 log.info("Entering {0} script", operation);
 
+def password = KadminCommand.copyAndValidatePassword(attrs.getPassword())
+
 // The prompt is the first thing we should expect from the connection
 if (!promptReady(2)) {
     throw new ConnectorException("Can't get the session prompt")
@@ -99,10 +102,10 @@ if (!uid.contains('@')) {
 // Re-enter password for principal "j164884@EXAMPLE.COM":
 // Password for "j164884@EXAMPLE.COM" changed.
 
-if (attrs.getPassword() != null) {
+if (password != null) {
     log.info("Preparing to change password for {0}", uid)
 
-    def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q("cpw $uid").build()
+    def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "cpw", uid)
     log.info("Command is {0}", command)
 
     if (!sudo(command)) {
@@ -112,8 +115,8 @@ if (attrs.getPassword() != null) {
     if (kadmin.cmd.endsWith("kadmin")) {
         expect "\nPassword for $kadmin.user", { sendln kadmin.password }
     }
-    expect "\nEnter password for principal \"$uid\":", { sendln decrypt(attrs.getPassword()) }
-    expect "\nRe-enter password for principal \"$uid\":", { sendln decrypt(attrs.getPassword()) }
+    expect "\nEnter password for principal \"$uid\":", { sendln decrypt(password) }
+    expect "\nRe-enter password for principal \"$uid\":", { sendln decrypt(password) }
     expect(
             [
                     match("Password for \"$uid\" changed.") {
@@ -143,7 +146,7 @@ def locked = attrs.findBoolean(OperationalAttributes.LOCK_OUT_NAME)
 if (locked != null && !locked) {
     log.info("Preparing to unlock {0}", uid)
 
-    def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q("modprinc -unlock $uid").build()
+    def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "modprinc", "-unlock", uid)
     log.info("Command is {0}", command)
 
     if (!sudo(command)) {

@@ -12,11 +12,12 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 package openicf.kerberos.scripts
 
-import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
+import org.forgerock.openicf.connectors.kerberos.KadminCommand
 import org.forgerock.openicf.connectors.kerberos.KerberosConfiguration
 import org.forgerock.openicf.misc.scriptedcommon.OperationType
 import org.identityconnectors.common.logging.Log
@@ -67,7 +68,7 @@ log.info("Prompt ready...")
 // Make sure that you have removed this principal from all ACLs before reusing.
 // user@host:~$
 
-def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q("delprinc -force $uid").build()
+def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "delprinc", "-force", uid)
 log.info("Command is {0}", command)
 
 if (!sudo(command)) {

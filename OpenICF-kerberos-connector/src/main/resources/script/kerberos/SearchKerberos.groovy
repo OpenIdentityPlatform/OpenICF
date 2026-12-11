@@ -12,11 +12,12 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 package openicf.kerberos.scripts
 
-import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
+import org.forgerock.openicf.connectors.kerberos.KadminCommand
 import org.forgerock.openicf.connectors.kerberos.KerberosConfiguration
 import org.forgerock.openicf.connectors.ssh.SSHConnection
 import org.forgerock.openicf.misc.scriptedcommon.OperationType
@@ -73,7 +74,7 @@ def prompt = configuration.getPrompt()
 def kadmin = configuration.getPropertyBag().get("kadmin") as ConfigObject
 
 def getPrincipalDetails = { princ ->
-    def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q("getprinc $princ").build()
+    def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "getprinc", princ)
 
     if (!sudo(command)) {
         throw new ConnectorException("Failed to run sudo $command")
@@ -133,11 +134,8 @@ if (filter == null ||
         filter instanceof StartsWithFilter ||
         filter instanceof EndsWithFilter ||
         filter instanceof ContainsFilter) {
-    def query = ""
-    if (filter != null) {
-        query = filter.accept(KerberosFilterVisistor.INSTANCE, null)
-    }
-    def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q("listprincs $query").build()
+    def arguments = filter == null ? [] : [filter.accept(KerberosFilterVisistor.INSTANCE, null)]
+    def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "listprincs", arguments as String[])
     log.info("Command is {0}", command)
 
     if (!sudo(command)) {

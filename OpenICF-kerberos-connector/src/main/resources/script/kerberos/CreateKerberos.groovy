@@ -12,12 +12,13 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 
 package openicf.kerberos.scripts
 
-import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
+import org.forgerock.openicf.connectors.kerberos.KadminCommand
 import org.forgerock.openicf.connectors.kerberos.KerberosConfiguration
 import org.forgerock.openicf.connectors.ssh.SSHConnection
 import org.forgerock.openicf.misc.scriptedcommon.OperationType
@@ -64,6 +65,8 @@ log.info("Entering {0} script", operation);
 assert operation == OperationType.CREATE, 'Operation must be a CREATE'
 assert objectClass == ObjectClass.ACCOUNT, 'ObjectClass must be __ACCOUNT__'
 
+def password = KadminCommand.copyAndValidatePassword(attrs.getPassword())
+
 // The prompt is the first thing we should expect from the connection
 if (!promptReady(2)) {
     throw new ConnectorException("Can't get the session prompt")
@@ -85,16 +88,22 @@ if (!id.contains('@')) {
     id += "@" + kadmin.default_realm
 }
 
-def query = new CommandLineBuilder("addprinc")
-        .expire(attrs.findString("expirationDate"))
-        .maxlife(attrs.findString("maximumTicketLife"))
-        .maxrenewlife(attrs.findString("maximumRenewableLife"))
-        .pwexpire(attrs.findString("passwordExpiration"))
-        .policy(attrs.findString("policy"))
-        .append(id)
-        .build()
-
-def command = new CommandLineBuilder(kadmin.cmd).p(kadmin.user).q(query).build()
+def arguments = []
+[
+        "-expire": "expirationDate",
+        "-maxlife": "maximumTicketLife",
+        "-maxrenewlife": "maximumRenewableLife",
+        "-pwexpire": "passwordExpiration",
+        "-policy": "policy"
+].each { option, attribute ->
+    def value = attrs.findString(attribute)
+    if (value != null && !value.isBlank()) {
+        arguments.add(option)
+        arguments.add(value.trim())
+    }
+}
+arguments.add(id)
+def command = KadminCommand.build(kadmin.cmd, kadmin.get("user"), "addprinc", arguments as String[])
 log.info("Command is {0}", command)
 
 if (!sudo(command)) {
@@ -104,8 +113,8 @@ if (!sudo(command)) {
 if (kadmin.cmd.endsWith("kadmin")) {
     expect "\nPassword for $kadmin.user", { sendln kadmin.password }
 }
-expect "\nEnter password for principal \"$id\":", { sendln decrypt(attrs.getPassword()) }
-expect "\nRe-enter password for principal \"$id\":", { sendln decrypt(attrs.getPassword()) }
+expect "\nEnter password for principal \"$id\":", { sendln decrypt(password) }
+expect "\nRe-enter password for principal \"$id\":", { sendln decrypt(password) }
 expect(
         [
                 match("Principal \"$id\" created.") {

@@ -12,6 +12,7 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 
@@ -19,6 +20,7 @@ package org.forgerock.openicf.connector.ssh
 
 import org.forgerock.openicf.connectors.ssh.CommandLineBuilder
 import org.identityconnectors.common.logging.Log
+import org.identityconnectors.framework.common.exceptions.InvalidAttributeValueException
 import org.testng.Assert
 import org.testng.annotations.AfterClass
 import org.testng.annotations.BeforeClass
@@ -104,6 +106,31 @@ class CmdLineBuilderTests {
         cmdlb.quote = false
         cmdlb.p("this is value1");
         Assert.assertEquals("command -p this is value1", cmdlb.build())
+    }
+
+    @Test(groups = "quote")
+    public void quotesOptionValuesAndPositionalArguments() {
+        String command = new CommandLineBuilder("command").c("O'Brien").append("Team QA").build()
+
+        Assert.assertEquals(command, "command -c 'O'\"'\"'Brien' 'Team QA'")
+    }
+
+    @Test(groups = "quote")
+    public void preservesLiteralTextWithDoubleQuotePreference() {
+        CommandLineBuilder builder = new CommandLineBuilder("command")
+        builder.quoteSymbol = '"'
+        String command = builder.c('Team "QA" costs $5!').build()
+
+        Assert.assertEquals(command, "command -c 'Team \"QA\" costs \$5!'")
+    }
+
+    @Test(groups = "quote")
+    public void rejectsControlCharactersInArgumentsBeforeTrimming() {
+        CommandLineBuilder builder = new CommandLineBuilder("command")
+
+        Assert.expectThrows(InvalidAttributeValueException, { builder.c("Team\r") })
+        Assert.expectThrows(InvalidAttributeValueException, { builder.append("Team\nQA") })
+        Assert.assertEquals(builder.build(), "command")
     }
 
     @Test(enabled = true, groups = "trim")
