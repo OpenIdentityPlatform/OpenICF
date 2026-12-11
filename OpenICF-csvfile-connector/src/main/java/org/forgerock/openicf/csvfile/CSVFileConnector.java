@@ -366,6 +366,9 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
         final ReadLock lock = fileNameToLockMap.get(csvFilePath).readLock();
         lock.lock();
         try {
+            reader = new CsvMapReader(new FileReader(config.getCsvFile()), csvPreference);
+            readAndValidateHeader(reader, header);
+
             if (handler instanceof SearchResultsHandler && totalRowCount.get(csvFilePath) == -1) {
                 BufferedReader rowReader = null;
                 try {
@@ -386,12 +389,8 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
                 }
             }
 
-            reader = new CsvMapReader(new FileReader(config.getCsvFile()), csvPreference);
-
             final CellProcessor[] processors = getProcessors(header);
-
             Map<String, Object> entry;
-            reader.read(header, processors); // consume the header
 
             int pageSize = options == null || options.getPageSize() == null ? 0 : options.getPageSize();
             int rowOffset = 0;
@@ -893,6 +892,7 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
                 throw new ConfigurationException("Password column must be defined and exist in the CSV.");
             }
 
+            readAndValidateHeader(reader, header);
             final CellProcessor[] processors = getProcessors(header);
 
             Map<String, Object> entry;
@@ -957,6 +957,13 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
         }
 
         return hdr;
+    }
+
+    private void readAndValidateHeader(ICsvMapReader reader, String[] expectedHeader) {
+        if (!Arrays.equals(expectedHeader, readHeader(reader))) {
+            throw new ConfigurationException(
+                    "CSV header has changed since the connector was initialized: " + config.getCsvFile());
+        }
     }
 
     private ICsvMapReader getReader(File file) {
@@ -1173,6 +1180,10 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
         final WriteLock lock = fileNameToLockMap.get(csvFilePath).writeLock();
         lock.lock();
         try {
+            try (ICsvMapReader reader = getReader(config.getCsvFile())) {
+                readAndValidateHeader(reader, header);
+            }
+
             mapWriter = new CsvMapWriter(new FileWriter(config.getCsvFile(), true), csvPreference);
             final CellProcessor[] processors = getProcessors(header);
             mapWriter.write(colMap, header, processors);
@@ -1210,11 +1221,14 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
         lock.lock();
         try {
             reader = new CsvMapReader(new FileReader(config.getCsvFile()), csvPreference);
+            readAndValidateHeader(reader, header);
             tmp = createRewriteFile();
             // the stream is closed on its own: a FileWriter whose final flush fails
             // leaves it open (JDK 8-21), and Windows can not delete an open file
             copy = new FileOutputStream(tmp);
             writer = new CsvMapWriter(new OutputStreamWriter(copy), csvPreference);
+
+            writer.writeHeader(header);
 
             final CellProcessor[] processors = getProcessors(header);
 
@@ -1275,6 +1289,7 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
         lock.lock();
         try {
             reader = new CsvMapReader(new FileReader(config.getCsvFile()), csvPreference);
+            readAndValidateHeader(reader, header);
             tmp = createRewriteFile();
             // the stream is closed on its own: a FileWriter whose final flush fails
             // leaves it open (JDK 8-21), and Windows can not delete an open file
@@ -1286,7 +1301,6 @@ public class CSVFileConnector implements Connector, BatchOp, AuthenticateOp, Cre
             final CellProcessor[] processors = getProcessors(header);
 
             Map<String, Object> entry;
-            reader.read(header, processors); // consume header
             while ((entry = reader.read(header, processors)) != null) {
                 String sUid = (String) entry.get(config.getHeaderUid());
                 if (uid.getUidValue().equals(sUid)) {

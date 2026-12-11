@@ -23,6 +23,7 @@
  * "Portions Copyrighted 2010 [name of copyright owner]"
  *
  * Portions Copyrighted 2011 Viliam Repan (lazyman)
+ * Portions Copyright 2026 3A Systems, LLC.
  *
  * $Id$
  */
@@ -72,6 +73,12 @@ public class ResolveUsernameOpTest {
     @Test(expectedExceptions = InvalidCredentialException.class)
     public void nonexistingUsername() {
         connector.resolveUsername(ObjectClass.ACCOUNT, "unknown", null);
+    }
+
+    @Test(expectedExceptions = InvalidCredentialException.class)
+    public void headerIsNotAnAccount() {
+        CSVFileConfiguration config = (CSVFileConfiguration) connector.getConfiguration();
+        connector.resolveUsername(ObjectClass.ACCOUNT, config.getHeaderUid(), null);
     }
 
     @Test

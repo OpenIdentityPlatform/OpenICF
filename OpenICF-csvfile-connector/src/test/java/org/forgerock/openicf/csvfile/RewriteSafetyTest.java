@@ -18,6 +18,7 @@ package org.forgerock.openicf.csvfile;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 import static org.testng.Assert.fail;
 
 import java.io.File;
@@ -37,6 +38,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.identityconnectors.common.security.GuardedString;
+import org.identityconnectors.framework.common.exceptions.ConfigurationException;
 import org.identityconnectors.framework.common.exceptions.ConnectorIOException;
 import org.identityconnectors.framework.common.exceptions.UnknownUidException;
 import org.identityconnectors.framework.common.objects.Attribute;
@@ -64,6 +67,10 @@ public class RewriteSafetyTest {
     private static final String VILO = "\"viliam\",\"vilo\",\"repan\",\"Z29vZA==\"\n";
     private static final String MALFORMED = "\"too\",\"few\"\n";
     private static final String MISO = "\"michal\",\"miso\",\"kovac\",\"Z29vZA==\"\n";
+
+    private static final String REORDERED_CSV = "lastName,uid,firstName,password\n"
+            + "\"repan\",\"vilo\",\"viliam\",\"Z29vZA==\"\n"
+            + "\"kovac\",\"miso\",\"michal\",\"Z29vZA==\"\n";
 
     private File dir;
     private File csv;
@@ -217,6 +224,82 @@ public class RewriteSafetyTest {
     }
 
     @Test
+    public void deleteWithRenamedColumnLeavesFileUntouched() throws Exception {
+        assertDeleteRejectsHeaderChange("givenName,uid,lastName,password\n" + VILO + MISO);
+    }
+
+    @Test
+    public void deleteWithReorderedColumnsLeavesFileUntouched() throws Exception {
+        assertDeleteRejectsHeaderChange(REORDERED_CSV);
+    }
+
+    @Test
+    public void createWithoutUidWithReorderedColumnsLeavesFileUntouched() throws Exception {
+        write(REORDERED_CSV);
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.create(ObjectClass.ACCOUNT, lastName("new account"), null));
+
+        assertEquals(Files.readAllBytes(csv.toPath()), REORDERED_CSV.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void createWithoutUidPersistsGeneratedUid() {
+        Uid uid = connector.create(ObjectClass.ACCOUNT, lastName("new account"), null);
+
+        assertEquals(connector.resolveUsername(ObjectClass.ACCOUNT, uid.getUidValue(), null), uid);
+    }
+
+    @Test
+    public void updateWithReorderedColumnsLeavesFileUntouched() throws Exception {
+        write(REORDERED_CSV);
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.update(ObjectClass.ACCOUNT, new Uid("vilo"), lastName("updated"), null));
+
+        assertEquals(Files.readAllBytes(csv.toPath()), REORDERED_CSV.getBytes(StandardCharsets.UTF_8));
+        assertNoRewriteFileLeft();
+    }
+
+    @Test
+    public void searchRejectsReorderedColumnsBeforeReturningResults() throws Exception {
+        write(REORDERED_CSV);
+        List<ConnectorObject> results = new ArrayList<>();
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.executeQuery(ObjectClass.ACCOUNT, null, results::add, null));
+
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    public void authenticateUsesDataRowWhenUidMatchesColumnName() throws Exception {
+        write(HEADER + "\"Example\",\"uid\",\"User\",\"Z29vZA==\"\n");
+        GuardedString password = new GuardedString("Z29vZA==".toCharArray());
+
+        Uid uid = connector.authenticate(ObjectClass.ACCOUNT, "uid", password, null);
+
+        assertEquals(uid.getUidValue(), "uid");
+    }
+
+    @Test
+    public void authenticateRejectsReorderedColumns() throws Exception {
+        write(REORDERED_CSV);
+        GuardedString password = new GuardedString("Z29vZA==".toCharArray());
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.authenticate(ObjectClass.ACCOUNT, "vilo", password, null));
+    }
+
+    @Test
+    public void resolveUsernameRejectsReorderedColumns() throws Exception {
+        write(REORDERED_CSV);
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.resolveUsername(ObjectClass.ACCOUNT, "vilo", null));
+    }
+
+    @Test
     public void updateWhoseCopyFailsToSyncLeavesFileUntouched() throws Exception {
         String original = read();
         useConnectorWhoseCopyFailsToSync();
@@ -299,6 +382,16 @@ public class RewriteSafetyTest {
         Set<PosixFilePermission> mode = PosixFilePermissions.fromString("rw-r-----");
         Files.setPosixFilePermissions(csv.toPath(), mode);
         return mode;
+    }
+
+    private void assertDeleteRejectsHeaderChange(String original) throws Exception {
+        write(original);
+
+        expectThrows(ConfigurationException.class,
+                () -> connector.delete(ObjectClass.ACCOUNT, new Uid("vilo"), null));
+
+        assertEquals(Files.readAllBytes(csv.toPath()), original.getBytes(StandardCharsets.UTF_8));
+        assertNoRewriteFileLeft();
     }
 
     private void assertNoRewriteFileLeft() {

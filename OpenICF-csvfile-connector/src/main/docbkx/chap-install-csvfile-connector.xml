@@ -72,6 +72,22 @@
   </para>
  </section>
 
+ <section xml:id="change-header-org.forgerock.openicf.connectors-csvfile-connector-${project.version}">
+  <title>Changing the CSV Header</title>
+  <para>
+   The connector caches the column names and order when it first initializes
+   a CSV file. Authentication, username resolution, search, create, update,
+   and delete fail with <literal>ConfigurationException</literal> if the file
+   header differs from the cached header.
+  </para>
+  <para>
+   After adding, removing, renaming, or reordering columns, restart the JVM
+   that hosts the connector to load the new header. For a remote connector,
+   restart the Java connector server. If you rename a column referenced by the
+   connector configuration, update the configuration as well.
+  </para>
+ </section>
+
  <section xml:id="rewrite-org.forgerock.openicf.connectors-csvfile-connector-${project.version}">
   <title>How Updates and Deletes Rewrite the CSV File</title>
   <para>

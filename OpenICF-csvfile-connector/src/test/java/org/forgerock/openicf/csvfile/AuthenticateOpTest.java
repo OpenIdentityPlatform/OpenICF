@@ -13,6 +13,7 @@
  *
  * Copyright 2010-2016 ForgeRock AS.
  * Portions Copyrighted 2011 Viliam Repan (lazyman)
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 package org.forgerock.openicf.csvfile;
 
@@ -95,6 +96,17 @@ public class AuthenticateOpTest {
     public void nonexistingUsername() {
         GuardedString guarded = new GuardedString(Base64.encode("bad".getBytes()).toCharArray());
         connector.authenticate(ObjectClass.ACCOUNT, "unexisting", guarded, null);
+    }
+
+    @Test
+    public void headerIsNotAnAccount() {
+        CSVFileConfiguration config = (CSVFileConfiguration) connector.getConfiguration();
+        GuardedString unrelated = new GuardedString("unrelated".toCharArray());
+
+        InvalidCredentialException rejected = expectThrows(InvalidCredentialException.class,
+                () -> connector.authenticate(ObjectClass.ACCOUNT, config.getHeaderUid(), unrelated, null));
+
+        assertEquals(rejected.getClass(), InvalidCredentialException.class);
     }
 
     @Test
