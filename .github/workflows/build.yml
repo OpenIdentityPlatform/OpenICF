@@ -88,7 +88,11 @@ jobs:
       - name: Test on Windows
         if: runner.os == 'Windows'
         run: |
-          unzip OpenICF-java-framework/openicf-zip/target/openicf-*.zip
+          $archives = @(Get-ChildItem -LiteralPath 'OpenICF-java-framework/openicf-zip/target' -Filter 'openicf-*.zip' -File)
+          if ($archives.Count -ne 1) {
+            throw "Expected one OpenICF ZIP, found $($archives.Count)"
+          }
+          Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath .
           openicf\bin\ConnectorServer.bat
           openicf\bin\ConnectorServer.bat /install openicf
           net start openicf

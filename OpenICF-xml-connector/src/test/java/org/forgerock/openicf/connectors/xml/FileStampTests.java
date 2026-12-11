@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.zip.CRC32;
@@ -79,23 +80,28 @@ public class FileStampTests {
     @Test
     public void unreadableStampMatchesNothing() throws IOException {
         File loop = getRandomXMLFile();
+        Path loopPath = loop.toPath();
         try {
-            Files.createSymbolicLink(loop.toPath(), loop.toPath().getFileName()); // a link to itself
+            Files.createSymbolicLink(loopPath, loopPath.getFileName()); // a link to itself
         } catch (IOException | UnsupportedOperationException e) {
             throw new SkipException("Cannot create a symbolic link here: " + e);
         }
         try {
-            Files.readAttributes(loop.toPath(), BasicFileAttributes.class);
-            throw new SkipException("The file system resolves a link to itself");
-        } catch (NoSuchFileException e) {
-            throw new SkipException("The file system reports a link to itself as missing");
-        } catch (IOException expected) {
-            // ELOOP: the path is neither readable nor known to be missing
+            try {
+                Files.readAttributes(loopPath, BasicFileAttributes.class);
+                throw new SkipException("The file system resolves a link to itself");
+            } catch (NoSuchFileException e) {
+                throw new SkipException("The file system reports a link to itself as missing");
+            } catch (IOException expected) {
+                // ELOOP: the path is neither readable nor known to be missing
+            }
+            assertFalse(FileStamp.read(loop).sameState(FileStamp.read(loop)));
+            assertFalse(FileStamp.read(loop).sameState(FileStamp.MISSING));
+            assertFalse(FileStamp.MISSING.sameState(FileStamp.read(loop)));
+            assertFalse(FileStamp.read(loop).isKnown());
+        } finally {
+            Files.deleteIfExists(loopPath);
         }
-        assertFalse(FileStamp.read(loop).sameState(FileStamp.read(loop)));
-        assertFalse(FileStamp.read(loop).sameState(FileStamp.MISSING));
-        assertFalse(FileStamp.MISSING.sameState(FileStamp.read(loop)));
-        assertFalse(FileStamp.read(loop).isKnown());
     }
 
     @Test
