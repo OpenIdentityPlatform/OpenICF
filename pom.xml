@@ -79,7 +79,7 @@
         <url>https://github.com/OpenIdentityPlatform/OpenICF/issues</url>
     </issueManagement>
     <scm>
-        <connection>scm:git:https://github.com/OpenIdentityPlatform/OpenICFgit</connection>
+        <connection>scm:git:https://github.com/OpenIdentityPlatform/OpenICF.git</connection>
         <developerConnection>scm:git:https://github.com/OpenIdentityPlatform/OpenICF.git</developerConnection>
         <url>https://github.com/OpenIdentityPlatform/OpenICF</url>
         <tag>HEAD</tag>
