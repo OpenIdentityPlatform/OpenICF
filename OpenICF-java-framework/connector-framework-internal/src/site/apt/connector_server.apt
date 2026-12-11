@@ -29,6 +29,8 @@
 ~~
 ~~ $Id$
 ~~
+~~ Portions Copyright 2026 3A Systems, LLC.
+~~
 
 Connector Server
 
@@ -241,7 +243,8 @@ java -cp "connector-framework.jar:connector-framework-internal.jar:groovy-all.ja
 
 Example connector server properties file
 
-    Clear key value: changeit
+    The key has no default: the server refuses to start until one is set, either with the -setKey option
+    or by passing the clear text key in the CONNECTORSERVER_KEY environment variable.
 
 +---
 ##
@@ -274,10 +277,11 @@ connectorserver.usessl=false
 #connectorserver.ifaddress=localhost
 
 ##
-## Secure hash of the gateway key. Set this by using the
-## -setKey flag
+## Secure hash of the connector server key that clients must present. There is
+## deliberately no default: set it with the -setKey flag or pass the clear text
+## key in the CONNECTORSERVER_KEY environment variable.
 ##
-connectorserver.key=lmA6bMfENJGlIDbfrVtklXFK32s\=
+#connectorserver.key=
 
 ##
 ## Logger class.

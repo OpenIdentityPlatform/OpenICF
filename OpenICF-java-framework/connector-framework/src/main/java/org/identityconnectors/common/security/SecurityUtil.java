@@ -33,6 +33,45 @@ public final class SecurityUtil {
 
     final protected static char[] LOWER_HEX_ARRAY = "0123456789abcdef".toCharArray();
     final protected static char[] UPPER_HEX_ARRAY = "0123456789ABCDEF".toCharArray();
+
+    /**
+     * Base64 encoded SHA1 hash of the connector server key {@code changeit},
+     * which the sample {@code ConnectorServer.properties} shipped as an active
+     * value up to and including version 2.0.4.
+     *
+     * The key is the only credential the connector server checks, so a server
+     * left on this value accepts any client that knows the published default.
+     * Callers reject it instead of trusting it.
+     *
+     * @since 2.1
+     */
+    public static final String DEFAULT_KEY_HASH = "lmA6bMfENJGlIDbfrVtklXFK32s=";
+
+    /**
+     * Base64 encoded SHA1 hash of the empty connector server key, which the
+     * interactive {@code /setKey} stored up to and including version 2.0.4 when
+     * both prompts were left empty.
+     *
+     * A client that sends an empty key authenticates against it, so it is as
+     * public as {@link #DEFAULT_KEY_HASH}.
+     *
+     * @since 2.1
+     */
+    public static final String EMPTY_KEY_HASH = "2jmj7l5rSw0yVb/vlWAYkK/YBwk=";
+
+    /**
+     * Returns whether the supplied key hash is a publicly known default: the
+     * key that used to ship, or the empty key.
+     *
+     * @param keyHash
+     *            the base64 encoded SHA1 hash to test, may be null.
+     * @return true if the hash is {@link #DEFAULT_KEY_HASH} or
+     *         {@link #EMPTY_KEY_HASH}.
+     * @since 2.1
+     */
+    public static boolean isDefaultKeyHash(String keyHash) {
+        return DEFAULT_KEY_HASH.equals(keyHash) || EMPTY_KEY_HASH.equals(keyHash);
+    }
     
     private SecurityUtil() {
     }

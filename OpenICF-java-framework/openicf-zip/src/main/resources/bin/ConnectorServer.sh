@@ -22,6 +22,8 @@
 # your own identifying information:
 # "Portions Copyrighted [year] [name of copyright owner]"
 #
+# Portions Copyright 2026 3A Systems, LLC.
+#
 # clean up left over pid files if necessary
 cleanupPidFile() {
   if [ -f "$OPENICF_PID_FILE" ]; then
@@ -159,7 +161,7 @@ elif [[ "$1" == "/setDefaults" ]]; then
 elif [[ "$1" == "/setKey" ]]; then
     if [[ -n "$2" ]]; then
         exec java $OPENICF_OPTS -classpath "$CLASSPATH" \
-          $MAIN_CLASS -setKey -key $2 -properties "$CONNECTOR_SERVER_HOME/conf/ConnectorServer.properties"      
+          $MAIN_CLASS -setKey -key "$2" -properties "$CONNECTOR_SERVER_HOME/conf/ConnectorServer.properties"
     else
         exec java $OPENICF_OPTS -classpath "$CLASSPATH" \
           $MAIN_CLASS -setKey -properties "$CONNECTOR_SERVER_HOME/conf/ConnectorServer.properties"   

@@ -71,6 +71,19 @@ jobs:
         run: |
           unzip OpenICF-java-framework/openicf-zip/target/openicf-*.zip
           openicf/bin/ConnectorServer.sh
+          if [ "$RUNNER_OS" != "Linux" ]; then
+              brew update
+              brew install coreutils jsvc
+          fi
+          # The packaged config ships no key, so the server must refuse to start
+          if timeout 1m openicf/bin/ConnectorServer.sh /run < /dev/null > keyless.out 2>&1; then cat keyless.out; exit 1; fi
+          grep "missing connectorserver.key" keyless.out
+          rm -rf openicf/logs/*
+          # Exactly one space pins the quoting of the key in ConnectorServer.sh:
+          # split in two, it gives Main an even argument count, so /setKey only
+          # prints usage, stores no key, and the starts below fail. A key split
+          # in three would still parse, as its first word.
+          openicf/bin/ConnectorServer.sh /setKey "ci ${GITHUB_RUN_ID}"
           if [ "$RUNNER_OS" == "Linux" ]; then
               sudo apt-get install jsvc
               openicf/bin/openicf.sh start
@@ -78,9 +91,6 @@ jobs:
               ! grep " ERROR " openicf/logs/ConnectorServer.log
               openicf/bin/openicf.sh stop
               rm -rf openicf/logs/*
-          else
-              brew update
-              brew install coreutils jsvc        
           fi
           openicf/bin/ConnectorServer.sh /run &
           timeout 2m bash -c 'until grep -q "ConnectorServer listening on" openicf/logs/ConnectorServer.log ; do sleep 5; done'
@@ -94,6 +104,7 @@ jobs:
           }
           Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath .
           openicf\bin\ConnectorServer.bat
+          openicf\bin\ConnectorServer.bat /setKey "ci-$env:GITHUB_RUN_ID"
           openicf\bin\ConnectorServer.bat /install openicf
           net start openicf
           net stop openicf
@@ -201,7 +212,7 @@ jobs:
       - name: Docker test
         shell: bash
         run: |
-          docker run --rm -it -d --memory="1g" --name=test localhost:5000/${GITHUB_REPOSITORY,,}:${{ env.release_version }}
+          docker run --rm -it -d -e CONNECTORSERVER_KEY="ci-${GITHUB_RUN_ID}" --memory="1g" --name=test localhost:5000/${GITHUB_REPOSITORY,,}:${{ env.release_version }}
           timeout 3m bash -c 'until docker inspect --format="{{json .State.Health.Status}}" test | grep -q \"healthy\"; do sleep 10; done'
           docker logs test
       - name: Install Trivy
@@ -312,7 +323,7 @@ jobs:
       - name: Docker test
         shell: bash
         run: |
-          docker run --rm -it -d --memory="1g" --name=test localhost:5000/${GITHUB_REPOSITORY,,}:${{ env.release_version }}-alpine
+          docker run --rm -it -d -e CONNECTORSERVER_KEY="ci-${GITHUB_RUN_ID}" --memory="1g" --name=test localhost:5000/${GITHUB_REPOSITORY,,}:${{ env.release_version }}-alpine
           timeout 3m bash -c 'until docker inspect --format="{{json .State.Health.Status}}" test | grep -q \"healthy\"; do sleep 10; done'
           docker logs test
       - name: Install Trivy

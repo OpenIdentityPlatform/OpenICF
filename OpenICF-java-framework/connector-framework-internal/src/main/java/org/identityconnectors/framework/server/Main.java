@@ -54,6 +54,12 @@ public final class Main {
     private static final String PROP_SSL = "connectorserver.usessl";
     private static final String PROP_IFADDRESS = "connectorserver.ifaddress";
     private static final String PROP_KEY = "connectorserver.key";
+
+    /**
+     * Clear text connector server key, hashed at startup when
+     * {@link #PROP_KEY} is absent.
+     */
+    private static final String ENV_KEY = "CONNECTORSERVER_KEY";
     private static final String PROP_FACADE_LIFETIME = "connectorserver.maxFacadeLifeTime";
     private static final String PROP_LOGGER_CLASS = "connectorserver.loggerClass";
 
@@ -121,6 +127,7 @@ public final class Main {
             }
             Properties properties = IOUtil.loadPropertiesFile(propertiesFileName);
             String key = getArgumentValue(arguments, "-key");
+            String newKeyHash;
             if (StringUtil.isBlank(key)) {
 
                 Scanner scanner = new Scanner(System.in);
@@ -136,12 +143,23 @@ public final class Main {
                 
                 if (!Arrays.equals(v1, v2)) {
                     System.out.println("Error: Key mismatch.");
-                    return;
+                    System.exit(1);
                 }
-                properties.put(PROP_KEY, SecurityUtil.computeBase64SHA1Hash(v2));
+                // An empty key is as public as the retired default one.
+                if (StringUtil.isBlank(new String(v2))) {
+                    System.out.println("Error: the key must not be empty.");
+                    System.exit(1);
+                }
+                newKeyHash = SecurityUtil.computeBase64SHA1Hash(v2);
             } else {
-                properties.put(PROP_KEY, SecurityUtil.computeBase64SHA1Hash(key.toCharArray()));
+                newKeyHash = SecurityUtil.computeBase64SHA1Hash(key.toCharArray());
             }
+            if (SecurityUtil.isDefaultKeyHash(newKeyHash)) {
+                System.out.println("Error: that key is the published default and every client"
+                        + " knows it. Choose a different one.");
+                System.exit(1);
+            }
+            properties.put(PROP_KEY, newKeyHash);
 
             IOUtil.storePropertiesFile(new File(propertiesFileName), properties);
             System.out.println("Key has been successfully updated.");
@@ -193,6 +211,41 @@ public final class Main {
         getLog().info("Connector server listening on port " + connectorServer.getPort());
     }
 
+    /**
+     * Resolves the shared secret that clients must present to this server.
+     *
+     * The hash configured in the properties file wins; when it is absent the
+     * {@link #ENV_KEY} environment variable is hashed instead. The server
+     * refuses to start rather than fall back to a key that is public
+     * knowledge.
+     *
+     * @param keyHash
+     *            the hash read from the properties file, may be blank.
+     * @param envKey
+     *            the clear text key from {@link #ENV_KEY}, may be blank.
+     * @return the hash to authenticate clients against.
+     */
+    static String resolveKeyHash(String keyHash, String envKey) {
+        if (StringUtil.isBlank(keyHash)) {
+            if (StringUtil.isBlank(envKey)) {
+                throw new ConnectorException("connectorserver.properties is missing " + PROP_KEY
+                        + ". Set the connector server key with 'bin/ConnectorServer.sh /setKey'"
+                        + " or pass it in the " + ENV_KEY + " environment variable.");
+            }
+            keyHash = SecurityUtil.computeBase64SHA1Hash(envKey.toCharArray());
+        }
+        if (SecurityUtil.isDefaultKeyHash(keyHash)) {
+            // The file wins over the environment, so pointing at ENV_KEY alone
+            // would not help an operator who still has the old key in the file.
+            throw new ConnectorException("The connector server key is still the published default"
+                    + " or empty, which would let any client authenticate. Set a new key with"
+                    + " 'bin/ConnectorServer.sh /setKey', or remove " + PROP_KEY
+                    + " from connectorserver.properties and pass a new key in the " + ENV_KEY
+                    + " environment variable.");
+        }
+        return keyHash;
+    }
+
     private static void loadProperties(Properties properties) throws Exception {
         if (connectorServer != null) {
             // Procrun called main() without calling stop().
@@ -215,9 +268,7 @@ public final class Main {
         if (bundleDirStr == null) {
             throw new ConnectorException("connectorserver.properties is missing " + PROP_BUNDLE_DIR);
         }
-        if (keyHash == null) {
-            throw new ConnectorException("connectorserver.properties is missing " + PROP_KEY);
-        }
+        keyHash = resolveKeyHash(keyHash, System.getenv(ENV_KEY));
 
         if (loggerClass == null) {
             loggerClass = DEFAULT_LOG_SPI;

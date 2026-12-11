@@ -22,6 +22,8 @@
   ~ your own identifying information:
   ~ "Portions Copyrighted [year] [name of copyright owner]"
   ~
+  ~ Portions Copyright 2026 3A Systems, LLC.
+  ~
   ~ $Id$
 -->
 <document xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xmlns='http://maven.apache.org/XDOC/2.0'
@@ -410,8 +412,8 @@ e.g. 8759
 
 testsuite.serverKey="
                                 <span style="font-style: italic;">connectorServerKey</span>"
-                                <span class="codeComment">//default connector server
-key is "changeit"
+                                <span class="codeComment">//must match the key the
+connector server was given with /setKey
                                 </span>
                                 <br/>
 
@@ -1219,7 +1221,7 @@ directory
 run-cs-contract-tests
                                             </code>
                                             <br />or with additional connector server properties which will override those specified in configuration file
-                                            <code>ant -DserverHost=host -DserverPort=8759 -DserverKey=changeit run-cs-contract-tests</code>
+                                            <code>ant -DserverHost=host -DserverPort=8759 -DserverKey=&lt;serverKey&gt; run-cs-contract-tests</code>
                                         </li>
 
                                     </ul>
@@ -1283,7 +1285,7 @@ against Server)
                             <br/>testsuite.serverPort=portNumber
                             <span class="codeComment">// e.g. 8759</span>
                             <br/>
-                            <span class="codeComment">// connector server key is "changeit" by default</span>
+                            <span class="codeComment">// the key the connector server was given with /setKey; there is no default</span>
                             <br/>testsuite.serverKey="server key"
                         </pre>
 
@@ -1351,7 +1353,7 @@ directory using command:
 
                     <code>ant run-cs-contract-tests </code>
                     <br />or with additional connector server properties which will override those specified in configuration file
-                    <code>ant -DserverHost=host -DserverPort=8759 -DserverKey=changeit run-cs-contract-tests</code>
+                    <code>ant -DserverHost=host -DserverPort=8759 -DserverKey=&lt;serverKey&gt; run-cs-contract-tests</code>
 
 
 

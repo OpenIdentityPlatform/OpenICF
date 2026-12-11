@@ -50,9 +50,21 @@ mvn install -f OpenICF
 ```
 
 ## How-to run after build
+The connector server has no default key. Set one before the first start, and
+configure the same key in the client that connects to the server:
 ```bash
 unzip OpenICF-java-framework/openicf-zip/target/openicf-*.zip
+openicf/bin/ConnectorServer.sh /setKey <key>
 openicf/bin/ConnectorServer.sh /run
+```
+`/setKey` without an argument prompts for the key instead of taking it from the
+command line, which keeps it out of the shell history.
+
+## How-to run in Docker
+Pass the key in `CONNECTORSERVER_KEY` instead of editing the packaged
+`conf/ConnectorServer.properties`:
+```bash
+docker run -p 8759:8759 -e CONNECTORSERVER_KEY=<key> openidentityplatform/openicf
 ```
 
 ## Support
