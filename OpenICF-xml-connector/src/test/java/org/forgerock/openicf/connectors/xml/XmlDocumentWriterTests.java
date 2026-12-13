@@ -229,13 +229,19 @@ public class XmlDocumentWriterTests {
         Path dir = newStoreDir();
         Path a = dir.resolve("a.xml");
         Path b = dir.resolve("b.xml");
-        createLink(a, b);
-        createLink(b, a);
-        expectThrows(FileSystemException.class, () -> XmlDocumentWriter.write(parse("<r/>"), a.toFile()));
-        assertTrue(Files.isSymbolicLink(a));
-        assertTrue(Files.isSymbolicLink(b));
-        assertEquals(copiesOf(a), Collections.emptyList());
-        assertEquals(copiesOf(b), Collections.emptyList());
+        try {
+            createLink(a, b);
+            createLink(b, a);
+            expectThrows(FileSystemException.class, () -> XmlDocumentWriter.write(parse("<r/>"), a.toFile()));
+            assertTrue(Files.isSymbolicLink(a));
+            assertTrue(Files.isSymbolicLink(b));
+            assertEquals(copiesOf(a), Collections.emptyList());
+            assertEquals(copiesOf(b), Collections.emptyList());
+        } finally {
+            // The failure artifact uploader follows links while walking the workspace.
+            Files.deleteIfExists(a);
+            Files.deleteIfExists(b);
+        }
     }
 
     @Test
