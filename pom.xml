@@ -78,7 +78,7 @@
         <system>github.com</system>
         <url>https://github.com/OpenIdentityPlatform/OpenICF/issues</url>
     </issueManagement>
-    <scm>
+    <scm child.scm.url.inherit.append.path="false">
         <connection>scm:git:https://github.com/OpenIdentityPlatform/OpenICF.git</connection>
         <developerConnection>scm:git:https://github.com/OpenIdentityPlatform/OpenICF.git</developerConnection>
         <url>https://github.com/OpenIdentityPlatform/OpenICF</url>
