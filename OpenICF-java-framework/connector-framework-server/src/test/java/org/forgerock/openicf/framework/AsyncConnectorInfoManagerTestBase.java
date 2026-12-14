@@ -2,6 +2,7 @@
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS HEADER.
  *
  * Copyright (c) 2015 ForgeRock AS. All rights reserved.
+ * Portions Copyright 2026 3A Systems, LLC.
  *
  * The contents of this file are subject to the terms
  * of the Common Development and Distribution License
@@ -308,7 +309,7 @@ public abstract class AsyncConnectorInfoManagerTestBase<T extends AsyncConnector
             APIConfiguration api = info.createDefaultAPIConfiguration();
 
             ConfigurationProperties props = api.getConfigurationProperties();
-            props.getProperty("randomString").setValue(StringUtil.randomString());
+            props.getProperty("randomString").setValue(UUID.randomUUID().toString());
             api.setProducerBufferSize(0);
 
             final AtomicReference<List<ConfigurationProperty>> current =
@@ -829,7 +830,8 @@ public abstract class AsyncConnectorInfoManagerTestBase<T extends AsyncConnector
                         APIConfiguration api = info.createDefaultAPIConfiguration();
                         ConfigurationProperties props = api.getConfigurationProperties();
 
-                        props.getProperty("randomString").setValue(StringUtil.randomString());
+                        // Identical configurations share the stateful connector's objects and sync token.
+                        props.getProperty("randomString").setValue(UUID.randomUUID().toString());
                         props.getProperty("caseIgnore").setValue(caseIgnore);
                         props.getProperty("returnNullTest").setValue(returnNullTest);
                         props.getProperty("failValidation").setValue(false);
