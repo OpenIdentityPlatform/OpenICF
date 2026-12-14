@@ -19,6 +19,7 @@ OpenICF focuses on provisioning and identity management but also provides genera
 Many connectors have been built within the OpenICF framework, and are maintained and supported by the Open Identity Platform community. However, you can also develop your own OpenICF connector, to address a requirement that is not covered by one of the existing connectors. In addition, OpenICF provides two scripted connector toolkits, that enable you to write your own connectors based on Groovy or PowerShell scripts.
 
 Starting from version 1.5, the OpenICF framework can use OpenIDM, Sun Identity Manager, and Oracle Waveset connectors (version 1.1), as well as ConnID connectors up to version 1.4.
+<a href="https://opencollective.com/OpenIDM/tiers" target="_blank"><img src="https://opencollective.com/OpenIDM/sponsors.svg?width=890"></a>
 
 ## License
 This project is licensed under the [Common Development and Distribution License (CDDL)](https://github.com/OpenIdentityPlatform/OpenICF/blob/master/LICENSE.md). 
@@ -89,11 +90,4 @@ Thank you to all our backers! [Become a backer 🙏](https://opencollective.com/
 
 <a href="https://opencollective.com/OpenIDM/tiers" target="_blank">
  <img src="https://opencollective.com/OpenIDM/backers.svg?width=890">
-</a>
-
-## Sponsors
-Support this project by becoming a sponsor. Your logo will show up here with a link to your website. [Become a sponsor ❤️](https://opencollective.com/OpenIDM/tiers)
-
-<a href="https://opencollective.com/OpenIDM/tiers" target="_blank">
- <img src="https://opencollective.com/OpenIDM/sponsors.svg?width=890">
 </a>
