@@ -131,6 +131,34 @@ public class SSHConnectionTimeoutTests {
     }
 
     @Test
+    public void preservesCloseHookFailureAndReleasesResources() throws Exception {
+        IllegalStateException hookError = new IllegalStateException("close hook failed");
+        SSHConfiguration configuration = new SSHConfiguration() {
+            @Override
+            protected Object callOnCloseConnection(Object... args) {
+                throw hookError;
+            }
+        };
+        ConnectionFixture fixture = new ConnectionFixture("PASSWORD", false, configuration);
+        IllegalStateException expectError = new IllegalStateException("closing Expect4j");
+        IllegalStateException shellError = new IllegalStateException("disconnecting shell");
+        IllegalStateException sessionError = new IllegalStateException("disconnecting session");
+        try (MockedConstruction<Expect4j> expects = mockConstruction(Expect4j.class)) {
+            AutoCloseable connection = fixture.connect();
+            Expect4j expect = expects.constructed().get(0);
+            doThrow(expectError).when(expect).close();
+            doThrow(shellError).when(fixture.shell).disconnect();
+            doThrow(sessionError).when(fixture.session).disconnect();
+
+            assertSame(expectThrows(IllegalStateException.class, connection::close), hookError);
+            verify(expect).close();
+            verify(fixture.shell).disconnect();
+            verify(fixture.session).disconnect();
+            assertEquals(hookError.getSuppressed(), new Throwable[] { expectError, shellError, sessionError });
+        }
+    }
+
+    @Test
     public void disposalContinuesAfterShellDisconnectFails() throws Exception {
         ConnectionFixture fixture = new ConnectionFixture("PASSWORD", false);
         IllegalStateException error = new IllegalStateException("disconnecting shell");

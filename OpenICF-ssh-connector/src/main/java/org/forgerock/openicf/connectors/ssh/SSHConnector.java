@@ -12,7 +12,7 @@
  * information: "Portions copyright [year] [name of copyright owner]".
  *
  * Copyright 2016 ForgeRock AS.
- * Portions Copyrighted 2026 3A Systems, LLC
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 
@@ -86,9 +86,13 @@ public class SSHConnector extends ScriptedConnectorBase<SSHConfiguration> implem
      */
     @Override
     public void dispose() {
-        //Release all allocated resource of Connection
         logger.info("dispose()");
-        configuration.callOnCloseConnection(connection);
+        try {
+            configuration.callOnCloseConnection(connection);
+        } catch (Throwable failure) {
+            connection.dispose(failure);
+            throw failure;
+        }
         connection.dispose();
     }
 
