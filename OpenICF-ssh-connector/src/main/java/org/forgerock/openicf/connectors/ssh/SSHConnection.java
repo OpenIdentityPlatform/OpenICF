@@ -77,7 +77,7 @@ public class SSHConnection {
 
         try {
             expect4j = new Expect4j(channel.getInputStream(), channel.getOutputStream());
-            channel.connect(configuration.getConnectionTimeout() * 1000);
+            channel.connect(configuration.getConnectionTimeout());
 
             if (configuration.isEchoOff()) {
                 logger.info("Turning Off command echo");
@@ -186,7 +186,7 @@ public class SSHConnection {
                     try {
                         setPassword(session, clearChars);
                         logger.info("Connecting to {0}:{1}", host, port);
-                        connect(jsch, session, configuration.getConnectionTimeout() * 1000);
+                        connect(jsch, session, configuration.getConnectionTimeout());
                         logger.ok("Connected");
                     } catch (JSchException e) {
                         logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
@@ -217,7 +217,7 @@ public class SSHConnection {
                                 jsch.addIdentity("SSHConnector", charsToBytes(privateKey),
                                         null, charsToBytes(passphrase));
                                 logger.info("Connecting to {0}:{1}", host, port);
-                                connect(jsch, session, configuration.getConnectionTimeout() * 1000);
+                                connect(jsch, session, configuration.getConnectionTimeout());
                                 logger.ok("Connected");
                             } catch (JSchException e) {
                                 logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());

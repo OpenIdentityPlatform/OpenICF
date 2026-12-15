@@ -140,8 +140,6 @@ public class SSHHostKeyTests {
             startServer(server, hostKey, BuiltinSignatures.nistp256, expectedPassword);
             writeKnownHost(knownHosts, server, hostKey);
             SSHConfiguration configuration = configuration(server, knownHosts);
-            // The Groovy entry point passes the timeout to JSch in milliseconds.
-            configuration.setConnectionTimeout(5000);
             configuration.setPassword(new GuardedString(password.toCharArray()));
 
             SSHConnection connection = configuration.createSSHConnection();
@@ -232,7 +230,6 @@ public class SSHHostKeyTests {
         configuration.setPassword(new GuardedString(PASSWORD.toCharArray()));
         configuration.setScriptRoots(new String[] { knownHosts.getParent().toString() });
         configuration.setEchoOff(false);
-        configuration.setConnectionTimeout(5);
         configuration.setKnownHostsFile(knownHosts.toString());
         return configuration;
     }

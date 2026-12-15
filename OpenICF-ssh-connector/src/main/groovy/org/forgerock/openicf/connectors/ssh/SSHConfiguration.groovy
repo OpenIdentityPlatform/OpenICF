@@ -446,7 +446,7 @@ public class SSHConfiguration extends ScriptedConfiguration {
 
                     try {
                         logger.info("Connecting to {0}:{1}", getHost(), getPort());
-                        SSHConnection.connect(jsch, session, session.getTimeout());
+                        SSHConnection.connect(jsch, session, getConnectionTimeout());
                         logger.ok("Connected");
                     } catch (JSchException e) {
                         logger.error("Unable to connect to {0}:{1}: {2}", getHost(), getPort(), e.getMessage());
