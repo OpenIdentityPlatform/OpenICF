@@ -433,11 +433,12 @@ public class SSHConfiguration extends ScriptedConfiguration {
     SSHConnection createSSHConnection() {
 
         JSch jsch = new JSch();
+        Session session = null;
         ChannelShell channel = null;
         Expect4j expect4j = null;
 
         try {
-            final Session session = SSHConnection.createSession(jsch, getUser(), getHost(), getPort(),
+            session = SSHConnection.createSession(jsch, getUser(), getHost(), getPort(),
                     getKnownHostsFile());
 
             getPassword().access(new GuardedString.Accessor() {
@@ -483,8 +484,9 @@ public class SSHConfiguration extends ScriptedConfiguration {
             // Call Custom script
             callOnCreateConnection(session, channel, expect4j)
             return new SSHConnection(this, session, channel, expect4j)
-        } catch (Exception ex) {
-            throw ConnectorException.wrap(ex);
+        } catch (Throwable failure) {
+            SSHConnection.closeResources(expect4j, channel, session, failure)
+            throw ConnectorException.wrap(failure);
         }
     }
 }

@@ -23,16 +23,23 @@ import java.nio.file.Path;
 
 import com.jcraft.jsch.ChannelShell;
 import com.jcraft.jsch.JSch;
+import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.Session;
+import expect4j.Expect4j;
 import org.identityconnectors.common.security.GuardedString;
+import org.identityconnectors.framework.common.exceptions.ConnectorException;
 import org.mockito.MockedConstruction;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.expectThrows;
 
 public class SSHConnectionTimeoutTests {
 
@@ -47,20 +54,111 @@ public class SSHConnectionTimeoutTests {
 
     @Test(dataProvider = "connectionPaths")
     public void passesMillisecondsToSessionAndShell(String authenticationType, boolean groovy) throws Exception {
-        Session session = mock(Session.class);
-        ChannelShell shell = mock(ChannelShell.class);
-        when(session.openChannel("shell")).thenReturn(shell);
-        when(shell.getInputStream()).thenReturn(InputStream.nullInputStream());
-        when(shell.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy);
+        fixture.configuration.setConnectionTimeout(2500);
+        fixture.connect().close();
+        verify(fixture.session).connect(2500);
+        verify(fixture.shell).connect(2500);
+    }
 
-        Path knownHosts = Files.createTempFile("openicf-ssh-known-hosts", ".txt");
-        try (MockedConstruction<JSch> ignored = mockConstruction(JSch.class, (jsch, context) ->
-                when(jsch.getSession("user", "ssh.example.test", 22)).thenReturn(session))) {
-            SSHConfiguration configuration = new SSHConfiguration();
+    @Test(dataProvider = "connectionPaths")
+    public void defaultsToFiveSecondsForSessionAndShell(String authenticationType, boolean groovy) throws Exception {
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy);
+        fixture.connect().close();
+        verify(fixture.session).connect(5000);
+        verify(fixture.shell).connect(5000);
+    }
+
+    @Test(dataProvider = "connectionPaths")
+    public void releasesResourcesOnShellTimeout(String authenticationType, boolean groovy) throws Exception {
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy);
+        fixture.configuration.setConnectionTimeout(2500);
+        JSchException timeout = new JSchException("shell timeout");
+        doThrow(timeout).when(fixture.shell).connect(2500);
+
+        try (MockedConstruction<Expect4j> expects = mockConstruction(Expect4j.class)) {
+            ConnectorException failure = expectThrows(ConnectorException.class, fixture::connect);
+            assertSame(failure.getCause(), timeout);
+            verify(fixture.session).connect(2500);
+            verify(fixture.session).disconnect();
+            verify(fixture.shell).disconnect();
+            verify(expects.constructed().get(0)).close();
+        }
+    }
+
+    @Test(dataProvider = "connectionPaths")
+    public void disconnectsSessionIfOpeningChannelFails(String authenticationType, boolean groovy) throws Exception {
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy);
+        JSchException error = new JSchException("cannot open channel");
+        when(fixture.session.openChannel("shell")).thenThrow(error);
+
+        ConnectorException failure = expectThrows(ConnectorException.class, fixture::connect);
+        assertSame(failure.getCause(), error);
+        verify(fixture.session).disconnect();
+    }
+
+    @Test(dataProvider = "connectionPaths")
+    public void preservesFailureAndContinuesCleanup(String authenticationType, boolean groovy) throws Exception {
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy);
+        JSchException timeout = new JSchException("shell timeout");
+        doThrow(timeout).when(fixture.shell).connect(5000);
+        IllegalStateException closeError = new IllegalStateException("closing Expect4j");
+        IllegalStateException disconnectError = new IllegalStateException("disconnecting shell");
+        doThrow(disconnectError).when(fixture.shell).disconnect();
+
+        try (MockedConstruction<Expect4j> ignored = mockConstruction(Expect4j.class,
+                (expect, context) -> doThrow(closeError).when(expect).close())) {
+            ConnectorException failure = expectThrows(ConnectorException.class, fixture::connect);
+            assertSame(failure.getCause(), timeout);
+            verify(fixture.session).disconnect();
+            assertEquals(timeout.getSuppressed(), new Throwable[] { closeError, disconnectError });
+        }
+    }
+
+    @Test(dataProvider = "connectionPaths")
+    public void disconnectsIfCustomizerFails(String authenticationType, boolean groovy) throws Exception {
+        IllegalStateException error = new IllegalStateException("customizer failed");
+        SSHConfiguration configuration = new SSHConfiguration() {
+            @Override
+            protected Object callOnCreateConnection(Object... args) {
+                throw error;
+            }
+        };
+        ConnectionFixture fixture = new ConnectionFixture(authenticationType, groovy, configuration);
+        assertSame(expectThrows(IllegalStateException.class, fixture::connect), error);
+        verify(fixture.shell).disconnect();
+        verify(fixture.session).disconnect();
+    }
+
+    @Test
+    public void disposalContinuesAfterShellDisconnectFails() throws Exception {
+        ConnectionFixture fixture = new ConnectionFixture("PASSWORD", false);
+        IllegalStateException error = new IllegalStateException("disconnecting shell");
+        doThrow(error).when(fixture.shell).disconnect();
+
+        AutoCloseable connection = fixture.connect();
+        assertSame(expectThrows(IllegalStateException.class, connection::close), error);
+        verify(fixture.session).disconnect();
+    }
+
+    private static final class ConnectionFixture {
+        final Session session = mock(Session.class);
+        final ChannelShell shell = mock(ChannelShell.class);
+        final SSHConfiguration configuration;
+        final boolean groovy;
+
+        ConnectionFixture(String authenticationType, boolean groovy) throws Exception {
+            this(authenticationType, groovy, new SSHConfiguration());
+        }
+
+        ConnectionFixture(String authenticationType, boolean groovy, SSHConfiguration configuration) throws Exception {
+            this.groovy = groovy;
+            this.configuration = configuration;
+            when(session.openChannel("shell")).thenReturn(shell);
+            when(shell.getInputStream()).thenReturn(InputStream.nullInputStream());
+            when(shell.getOutputStream()).thenReturn(OutputStream.nullOutputStream());
             configuration.setHost("ssh.example.test");
             configuration.setUser("user");
-            configuration.setKnownHostsFile(knownHosts.toString());
-            configuration.setScriptRoots(new String[] { knownHosts.getParent().toString() });
             configuration.setAuthenticationType(authenticationType);
             if ("PUBKEY".equals(authenticationType)) {
                 configuration.setPrivateKey(new String[] { "test-key" });
@@ -69,20 +167,23 @@ public class SSHConnectionTimeoutTests {
                 configuration.setPassword(new GuardedString(new char[0]));
             }
             configuration.setEchoOff(false);
-            configuration.setConnectionTimeout(2500);
+        }
 
-            if (groovy) {
-                configuration.createSSHConnection().dispose();
-            } else {
+        AutoCloseable connect() throws Exception {
+            Path knownHosts = Files.createTempFile("openicf-ssh-known-hosts", ".txt");
+            try (MockedConstruction<JSch> ignored = mockConstruction(JSch.class, (jsch, context) ->
+                    when(jsch.getSession("user", "ssh.example.test", 22)).thenReturn(session))) {
+                configuration.setKnownHostsFile(knownHosts.toString());
+                configuration.setScriptRoots(new String[] { knownHosts.getParent().toString() });
+                if (groovy) {
+                    return configuration.createSSHConnection()::dispose;
+                }
                 SSHConnector connector = new SSHConnector();
                 connector.init(configuration);
-                connector.dispose();
+                return connector::dispose;
+            } finally {
+                Files.delete(knownHosts);
             }
-
-            verify(session).connect(2500);
-            verify(shell).connect(2500);
-        } finally {
-            Files.delete(knownHosts);
         }
     }
 }

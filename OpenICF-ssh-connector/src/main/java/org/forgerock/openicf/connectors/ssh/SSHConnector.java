@@ -59,9 +59,14 @@ public class SSHConnector extends ScriptedConnectorBase<SSHConfiguration> implem
         this.configuration = (SSHConfiguration) config;
         configuration.initGroovyEngine();
         this.connection = new SSHConnection(configuration);
-        this.wrapper = new E4JWrapper(connection.getExpect(), configuration);
-        // TODO: Pass appropriate args
-        this.configuration.callOnCreateConnection();
+        try {
+            this.wrapper = new E4JWrapper(connection.getExpect(), configuration);
+            // TODO: Pass appropriate args
+            this.configuration.callOnCreateConnection();
+        } catch (Throwable failure) {
+            connection.dispose(failure);
+            throw failure;
+        }
     }
 
     @Override
