@@ -18,6 +18,11 @@ Copyright 2026 3A Systems, LLC.
 
 ## Upgrading
 
+The SSH connector now uses `connectionTimeout` in milliseconds for both the
+session and the shell channel. If you set `5` to get a five-second timeout
+in the Java connector, change it to `5000`. Keep values already specified
+in milliseconds. The default remains `5000` (five seconds).
+
 Before upgrading to a release with SSH host key verification, provision an
 OpenSSH `known_hosts` file with independently verified keys for the configured
 SSH host and port. The file must be readable by the account running the

@@ -66,26 +66,28 @@ public class SSHConnection {
 
     public SSHConnection(SSHConfiguration configuration) {
         this.configuration = configuration;
-        switch (AuthN.valueOf(configuration.getAuthenticationType().toUpperCase())) {
-            case PASSWORD:
-                channel = createPasswordConnection(configuration.getHost(), configuration.getPort(), configuration.getUser());
-                break;
-            case PUBKEY:
-                channel = createPubKeyConnection(configuration.getHost(), configuration.getPort(), configuration.getUser());
-        }
-        channel.setPtyType(configuration.getTerminalType());
-
         try {
+            switch (AuthN.valueOf(configuration.getAuthenticationType().toUpperCase())) {
+                case PASSWORD:
+                    channel = createPasswordConnection(configuration.getHost(), configuration.getPort(),
+                            configuration.getUser());
+                    break;
+                case PUBKEY:
+                    channel = createPubKeyConnection(configuration.getHost(), configuration.getPort(),
+                            configuration.getUser());
+            }
+            channel.setPtyType(configuration.getTerminalType());
             expect4j = new Expect4j(channel.getInputStream(), channel.getOutputStream());
-            channel.connect(configuration.getConnectionTimeout() * 1000);
+            channel.connect(configuration.getConnectionTimeout());
 
             if (configuration.isEchoOff()) {
                 logger.info("Turning Off command echo");
                 expect4j.expect(configuration.getPrompt());
                 expect4j.send("stty -echo\r");
             }
-        } catch (Exception e) {
-            throw ConnectorException.wrap(e);
+        } catch (Throwable failure) {
+            dispose(failure);
+            throw ConnectorException.wrap(failure);
         }
     }
 
@@ -110,18 +112,44 @@ public class SSHConnection {
     }
 
     public void dispose() {
-        if (expect4j != null) {
-            expect4j.close();
-            expect4j = null;
-        }
+        dispose(null);
+    }
 
+    final void dispose(Throwable failure) {
+        Expect4j expect = expect4j;
+        expect4j = null;
+        closeResources(expect, channel, session, failure);
+    }
+
+    // Both entry points can fail before the caller receives a connection to dispose.
+    static void closeResources(Expect4j expect, ChannelShell channel, Session session, Throwable cause) {
+        Throwable failure = cause;
+        if (expect != null) {
+            failure = close(failure, expect::close);
+        }
         if (channel != null) {
-            channel.disconnect();
+            failure = close(failure, channel::disconnect);
         }
-
         if (session != null) {
-            session.disconnect();
+            failure = close(failure, session::disconnect);
         }
+        if (cause == null && failure != null) {
+            throw ConnectorException.wrap(failure);
+        }
+    }
+
+    private static Throwable close(Throwable failure, Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable cleanupFailure) {
+            if (failure == null) {
+                return cleanupFailure;
+            }
+            if (failure != cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+        }
+        return failure;
     }
 
     static Session createSession(JSch jsch, String user, String host, int port, String knownHostsFile)
@@ -186,7 +214,7 @@ public class SSHConnection {
                     try {
                         setPassword(session, clearChars);
                         logger.info("Connecting to {0}:{1}", host, port);
-                        connect(jsch, session, configuration.getConnectionTimeout() * 1000);
+                        connect(jsch, session, configuration.getConnectionTimeout());
                         logger.ok("Connected");
                     } catch (JSchException e) {
                         logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
@@ -217,7 +245,7 @@ public class SSHConnection {
                                 jsch.addIdentity("SSHConnector", charsToBytes(privateKey),
                                         null, charsToBytes(passphrase));
                                 logger.info("Connecting to {0}:{1}", host, port);
-                                connect(jsch, session, configuration.getConnectionTimeout() * 1000);
+                                connect(jsch, session, configuration.getConnectionTimeout());
                                 logger.ok("Connected");
                             } catch (JSchException e) {
                                 logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
