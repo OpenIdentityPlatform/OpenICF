@@ -21,10 +21,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 import com.jcraft.jsch.ChannelShell;
 import com.jcraft.jsch.HostKey;
@@ -86,6 +89,14 @@ public class SSHConnection {
         }
     }
 
+    // The Groovy configuration has already opened and customized this shell.
+    SSHConnection(SSHConfiguration configuration, Session session, ChannelShell channel, Expect4j expect4j) {
+        this.configuration = configuration;
+        this.session = session;
+        this.channel = channel;
+        this.expect4j = expect4j;
+    }
+
     public Session getSession() {
         return session;
     }
@@ -144,10 +155,19 @@ public class SSHConnection {
     }
 
     static void setPassword(Session session, char[] clearChars) {
-        ByteBuffer encoded = StandardCharsets.UTF_8.encode(CharBuffer.wrap(clearChars));
-        byte[] password = new byte[encoded.remaining()];
+        CharsetEncoder encoder = StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+        // Avoid encoder growth leaving partially filled buffers that we cannot clear.
+        int capacity = Math.multiplyExact(clearChars.length, (int) encoder.maxBytesPerChar());
+        ByteBuffer encoded = ByteBuffer.allocate(capacity);
+        byte[] password = null;
         try {
-            encoded.get(password);
+            if (!encoder.encode(CharBuffer.wrap(clearChars), encoded, true).isUnderflow()
+                    || !encoder.flush(encoded).isUnderflow()) {
+                throw new IllegalStateException("Could not encode the SSH password as UTF-8");
+            }
+            password = Arrays.copyOf(encoded.array(), encoded.position());
             session.setPassword(password);
         } finally {
             // JSch copies the bytes, so both temporary buffers can be cleared immediately.

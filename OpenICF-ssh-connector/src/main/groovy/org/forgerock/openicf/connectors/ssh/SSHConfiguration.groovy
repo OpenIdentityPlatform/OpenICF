@@ -482,7 +482,7 @@ public class SSHConfiguration extends ScriptedConfiguration {
             }
             // Call Custom script
             callOnCreateConnection(session, channel, expect4j)
-            return new SSHConnection(session, channel, expect4j)
+            return new SSHConnection(this, session, channel, expect4j)
         } catch (Exception ex) {
             throw ConnectorException.wrap(ex);
         }
