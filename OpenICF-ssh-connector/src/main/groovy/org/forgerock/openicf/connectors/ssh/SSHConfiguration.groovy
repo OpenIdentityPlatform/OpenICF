@@ -442,7 +442,7 @@ public class SSHConfiguration extends ScriptedConfiguration {
 
             getPassword().access(new GuardedString.Accessor() {
                 public void access(char[] clearChars) {
-                    session.setPassword(new String(clearChars));
+                    SSHConnection.setPassword(session, clearChars);
 
                     try {
                         logger.info("Connecting to {0}:{1}", getHost(), getPort());
@@ -452,7 +452,7 @@ public class SSHConfiguration extends ScriptedConfiguration {
                         logger.error("Unable to connect to {0}:{1}: {2}", getHost(), getPort(), e.getMessage());
                         throw ConnectorException.wrap(e);
                     } finally {
-                        session.setPassword(""); // cleaning password, as it is no longer used
+                        session.setPassword(new byte[0]);
                     }
                 }
             });

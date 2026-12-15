@@ -19,6 +19,9 @@ package org.forgerock.openicf.connectors.ssh;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -33,6 +36,7 @@ import expect4j.Expect4j;
 import org.identityconnectors.common.StringUtil;
 import org.identityconnectors.common.logging.Log;
 import org.identityconnectors.common.security.GuardedString;
+import org.identityconnectors.common.security.SecurityUtil;
 import org.identityconnectors.framework.common.exceptions.ConfigurationException;
 import org.identityconnectors.framework.common.exceptions.ConnectorException;
 
@@ -139,6 +143,19 @@ public class SSHConnection {
         }
     }
 
+    static void setPassword(Session session, char[] clearChars) {
+        ByteBuffer encoded = StandardCharsets.UTF_8.encode(CharBuffer.wrap(clearChars));
+        byte[] password = new byte[encoded.remaining()];
+        try {
+            encoded.get(password);
+            session.setPassword(password);
+        } finally {
+            // JSch copies the bytes, so both temporary buffers can be cleared immediately.
+            SecurityUtil.clear(password);
+            SecurityUtil.clear(encoded.array());
+        }
+    }
+
     protected ChannelShell createPasswordConnection(final String host, final int port, final String user) {
         final JSch jsch = new JSch();
         try {
@@ -147,7 +164,7 @@ public class SSHConnection {
                 @Override
                 public void access(char[] clearChars) {
                     try {
-                        session.setPassword(new String(clearChars));
+                        setPassword(session, clearChars);
                         logger.info("Connecting to {0}:{1}", host, port);
                         connect(jsch, session, configuration.getConnectionTimeout() * 1000);
                         logger.ok("Connected");
@@ -155,7 +172,7 @@ public class SSHConnection {
                         logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
                         throw ConnectorException.wrap(e);
                     } finally {
-                        session.setPassword(""); // cleaning password, as it is no longer used
+                        session.setPassword(new byte[0]);
                     }
                 }
             });

@@ -55,7 +55,7 @@ public class SSHHostKeyTests {
 
     private static final String HOST = "127.0.0.1";
     private static final String USER = "connector";
-    private static final String PASSWORD = "test-password";
+    private static final String PASSWORD = "test-pässwörd-密";
 
     @DataProvider
     public Object[][] connectionPaths() {
