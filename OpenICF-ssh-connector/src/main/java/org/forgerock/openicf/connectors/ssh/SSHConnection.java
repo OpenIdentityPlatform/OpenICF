@@ -19,9 +19,15 @@ package org.forgerock.openicf.connectors.ssh;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 import com.jcraft.jsch.ChannelShell;
 import com.jcraft.jsch.HostKey;
@@ -33,6 +39,7 @@ import expect4j.Expect4j;
 import org.identityconnectors.common.StringUtil;
 import org.identityconnectors.common.logging.Log;
 import org.identityconnectors.common.security.GuardedString;
+import org.identityconnectors.common.security.SecurityUtil;
 import org.identityconnectors.framework.common.exceptions.ConfigurationException;
 import org.identityconnectors.framework.common.exceptions.ConnectorException;
 
@@ -80,6 +87,14 @@ public class SSHConnection {
         } catch (Exception e) {
             throw ConnectorException.wrap(e);
         }
+    }
+
+    // The Groovy configuration has already opened and customized this shell.
+    SSHConnection(SSHConfiguration configuration, Session session, ChannelShell channel, Expect4j expect4j) {
+        this.configuration = configuration;
+        this.session = session;
+        this.channel = channel;
+        this.expect4j = expect4j;
     }
 
     public Session getSession() {
@@ -139,6 +154,28 @@ public class SSHConnection {
         }
     }
 
+    static void setPassword(Session session, char[] clearChars) {
+        CharsetEncoder encoder = StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+        // Avoid encoder growth leaving partially filled buffers that we cannot clear.
+        int capacity = Math.multiplyExact(clearChars.length, (int) encoder.maxBytesPerChar());
+        ByteBuffer encoded = ByteBuffer.allocate(capacity);
+        byte[] password = null;
+        try {
+            if (!encoder.encode(CharBuffer.wrap(clearChars), encoded, true).isUnderflow()
+                    || !encoder.flush(encoded).isUnderflow()) {
+                throw new IllegalStateException("Could not encode the SSH password as UTF-8");
+            }
+            password = Arrays.copyOf(encoded.array(), encoded.position());
+            session.setPassword(password);
+        } finally {
+            // JSch copies the bytes, so both temporary buffers can be cleared immediately.
+            SecurityUtil.clear(password);
+            SecurityUtil.clear(encoded.array());
+        }
+    }
+
     protected ChannelShell createPasswordConnection(final String host, final int port, final String user) {
         final JSch jsch = new JSch();
         try {
@@ -147,7 +184,7 @@ public class SSHConnection {
                 @Override
                 public void access(char[] clearChars) {
                     try {
-                        session.setPassword(new String(clearChars));
+                        setPassword(session, clearChars);
                         logger.info("Connecting to {0}:{1}", host, port);
                         connect(jsch, session, configuration.getConnectionTimeout() * 1000);
                         logger.ok("Connected");
@@ -155,7 +192,7 @@ public class SSHConnection {
                         logger.error("Unable to connect to {0}:{1}: {2}", host, port, e.getMessage());
                         throw ConnectorException.wrap(e);
                     } finally {
-                        session.setPassword(""); // cleaning password, as it is no longer used
+                        session.setPassword(new byte[0]);
                     }
                 }
             });

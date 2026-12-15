@@ -48,6 +48,8 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.expectThrows;
 
@@ -55,7 +57,7 @@ public class SSHHostKeyTests {
 
     private static final String HOST = "127.0.0.1";
     private static final String USER = "connector";
-    private static final String PASSWORD = "test-password";
+    private static final String PASSWORD = "test-pässwörd-密";
 
     @DataProvider
     public Object[][] connectionPaths() {
@@ -105,10 +107,8 @@ public class SSHHostKeyTests {
         Path directory = Files.createTempDirectory("openicf-ssh-keys");
         Path knownHosts = directory.resolve("trusted-servers");
         try (SshServer server = SshServer.setUpDefaultServer()) {
-            startServer(server, hostKey, signature);
-            // Only this file contains the freshly generated host key.
-            Files.writeString(knownHosts, "[" + HOST + "]:" + server.getPort() + " "
-                    + PublicKeyEntry.toString(hostKey.getPublic()) + "\n", StandardCharsets.US_ASCII);
+            startServer(server, hostKey, signature, PASSWORD);
+            writeKnownHost(knownHosts, server, hostKey);
 
             SSHConnector connector = new SSHConnector();
             connector.init(configuration(server, knownHosts));
@@ -124,11 +124,47 @@ public class SSHHostKeyTests {
     }
 
     @Test
+    public void configurationConnectsWithMultibytePassword() throws Exception {
+        assertConfigurationConnects(PASSWORD, PASSWORD);
+    }
+
+    @Test
+    public void configurationReplacesUnpairedSurrogateLikeJSch() throws Exception {
+        assertConfigurationConnects(PASSWORD + "\uD800", PASSWORD + "?");
+    }
+
+    private static void assertConfigurationConnects(String password, String expectedPassword) throws Exception {
+        KeyPair hostKey = generateEcHostKey();
+        Path knownHosts = Files.createTempFile("openicf-ssh-known-hosts", ".txt");
+        try (SshServer server = SshServer.setUpDefaultServer()) {
+            startServer(server, hostKey, BuiltinSignatures.nistp256, expectedPassword);
+            writeKnownHost(knownHosts, server, hostKey);
+            SSHConfiguration configuration = configuration(server, knownHosts);
+            // The Groovy entry point passes the timeout to JSch in milliseconds.
+            configuration.setConnectionTimeout(5000);
+            configuration.setPassword(new GuardedString(password.toCharArray()));
+
+            SSHConnection connection = configuration.createSSHConnection();
+            try {
+                assertTrue(connection.getSession().isConnected());
+                assertTrue(connection.getChannel().isConnected());
+                assertNotNull(connection.getExpect());
+            } finally {
+                connection.dispose();
+            }
+            assertFalse(connection.getChannel().isConnected());
+            assertFalse(connection.getSession().isConnected());
+        } finally {
+            Files.deleteIfExists(knownHosts);
+        }
+    }
+
+    @Test
     public void rejectedHostKeyReportsPresentedTypeAndFingerprint() throws Exception {
         KeyPair hostKey = generateEcHostKey();
         Path knownHosts = Files.createTempFile("openicf-ssh-known-hosts", ".txt");
         try (SshServer server = SshServer.setUpDefaultServer()) {
-            startServer(server, hostKey, BuiltinSignatures.nistp256);
+            startServer(server, hostKey, BuiltinSignatures.nistp256, PASSWORD);
 
             ConnectorException failure = expectThrows(ConnectorException.class,
                     () -> new SSHConnection(configuration(server, knownHosts)));
@@ -165,13 +201,14 @@ public class SSHHostKeyTests {
         }
     }
 
-    private static void startServer(SshServer server, KeyPair hostKey, BuiltinSignatures signature)
-            throws IOException {
+    private static void startServer(SshServer server, KeyPair hostKey, BuiltinSignatures signature,
+            String expectedPassword) throws IOException {
         server.setHost(HOST);
         server.setPort(0);
         server.setKeyPairProvider(KeyPairProvider.wrap(hostKey));
         server.setSignatureFactories(List.of(signature));
-        server.setPasswordAuthenticator((name, secret, session) -> USER.equals(name) && PASSWORD.equals(secret));
+        server.setPasswordAuthenticator((name, secret, session) ->
+                USER.equals(name) && expectedPassword.equals(secret));
         server.setShellFactory(channel -> new AbstractCommandSupport("test-shell", null) {
             @Override
             public void run() {
@@ -179,6 +216,12 @@ public class SSHHostKeyTests {
             }
         });
         server.start();
+    }
+
+    private static void writeKnownHost(Path knownHosts, SshServer server, KeyPair hostKey) throws IOException {
+        // Only this file contains the freshly generated host key.
+        Files.writeString(knownHosts, "[" + HOST + "]:" + server.getPort() + " "
+                + PublicKeyEntry.toString(hostKey.getPublic()) + "\n", StandardCharsets.US_ASCII);
     }
 
     private static SSHConfiguration configuration(SshServer server, Path knownHosts) {
