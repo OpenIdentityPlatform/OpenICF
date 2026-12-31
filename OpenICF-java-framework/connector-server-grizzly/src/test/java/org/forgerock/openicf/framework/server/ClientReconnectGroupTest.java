@@ -17,7 +17,7 @@ package org.forgerock.openicf.framework.server;
 
 import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.KEY_HASH;
 import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.buildRemoteWSFrameworkConnectionInfo;
-import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.findFreePort;
+import static org.forgerock.openicf.framework.server.OpenICFWebSocketTest.addTestListener;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -54,11 +54,7 @@ import org.testng.annotations.Test;
  */
 public class ClientReconnectGroupTest {
 
-    public final int PLAIN_PORT = findFreePort();
-
-    public final RemoteWSFrameworkConnectionInfo CONNECTION_INFO =
-            buildRemoteWSFrameworkConnectionInfo(false, PLAIN_PORT, "/reconnect");
-
+    private RemoteWSFrameworkConnectionInfo connectionInfo;
     private ConnectorServer connectorServer = null;
 
     @BeforeTest
@@ -73,11 +69,12 @@ public class ClientReconnectGroupTest {
                 .getProtectionDomain().getCodeSource().getLocation()));
 
         connectorServer.init();
-        connectorServer.addListener("grizzly", NetworkListener.DEFAULT_NETWORK_HOST, PLAIN_PORT);
+        NetworkListener plain = addTestListener(connectorServer, "grizzly", null);
         connectorServer.setKeyHash(KEY_HASH);
         connectorServer.start();
 
-        Reporter.log("Grizzly Server Started on port " + PLAIN_PORT, true);
+        connectionInfo = buildRemoteWSFrameworkConnectionInfo(false, plain.getPort(), "/reconnect");
+        Reporter.log("Grizzly Server Started on port " + plain.getPort(), true);
     }
 
     @AfterTest
@@ -94,11 +91,11 @@ public class ClientReconnectGroupTest {
         try {
             ClientRemoteConnectorInfoManager manager =
                     (ClientRemoteConnectorInfoManager) framework.get()
-                            .getRemoteConnectionInfoManagerFactory().connect(CONNECTION_INFO);
+                            .getRemoteConnectionInfoManagerFactory().connect(connectionInfo);
 
             final ConcurrentMap<String, WebSocketConnectionGroup> groups =
                     connectionGroupsOf(manager);
-            final int permitted = CONNECTION_INFO.getExpectedConnectionCount();
+            final int permitted = connectionInfo.getExpectedConnectionCount();
 
             for (int cycle = 1; cycle <= 2; cycle++) {
                 await("all permitted connections must be up (cycle " + cycle + ")",

@@ -21,7 +21,7 @@
  * your own identifying information:
  * "Portions Copyrighted [year] [name of copyright owner]"
  *
- * Portions Copyrighted 2026 3A Systems, LLC
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 package org.forgerock.openicf.framework.server;
@@ -30,10 +30,8 @@ import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorIn
 import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.KEY_HASH;
 import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.TEST_CONNECTOR_KEY;
 import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.buildRemoteWSFrameworkConnectionInfo;
-import static org.forgerock.openicf.framework.server.AsyncRemotePlainConnectorInfoManagerTest.findFreePort;
 
 import java.io.UnsupportedEncodingException;
-import java.net.URI;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.util.Arrays;
@@ -66,13 +64,18 @@ import org.testng.annotations.Test;
 @Test
 public class OpenICFWebSocketTest {
 
-    public final int PLAIN_PORT = findFreePort();
-    public final int SECURE_PORT = findFreePort();
-
-    public final RemoteWSFrameworkConnectionInfo CONNECTION_INFO =
-            buildRemoteWSFrameworkConnectionInfo(false, PLAIN_PORT, "/base");
-
+    private RemoteWSFrameworkConnectionInfo connectionInfo;
     private ConnectorServer connectorServer = null;
+
+    // Let the OS choose the port at bind time. Probing and closing a socket
+    // leaves the port available to other processes until the server starts.
+    static NetworkListener addTestListener(ConnectorServer server, String name,
+            SSLContextConfigurator sslContext) {
+        NetworkListener listener =
+                new NetworkListener(name, NetworkListener.DEFAULT_NETWORK_HOST, 0);
+        server.addListener(listener, sslContext);
+        return listener;
+    }
 
     @BeforeTest
     public void startServer() throws Exception {
@@ -87,15 +90,16 @@ public class OpenICFWebSocketTest {
                 .getProtectionDomain().getCodeSource().getLocation()));
 
         connectorServer.init();
-        connectorServer.addListener("grizzly", NetworkListener.DEFAULT_NETWORK_HOST, PLAIN_PORT);
-        connectorServer.addListener("grizzly-secure", NetworkListener.DEFAULT_NETWORK_HOST,
-                SECURE_PORT, createSSLContext(true));
-        Reporter.log(String.format("Grizzly HTTP:%d, HTTPS:%d", PLAIN_PORT, SECURE_PORT), true);
+        NetworkListener plain = addTestListener(connectorServer, "grizzly", null);
+        NetworkListener secure = addTestListener(connectorServer, "grizzly-secure",
+                createSSLContext(true));
 
         connectorServer.setKeyHash(KEY_HASH);
         connectorServer.start();
 
-        Reporter.log("Grizzly Server Started", true);
+        connectionInfo = buildRemoteWSFrameworkConnectionInfo(false, plain.getPort(), "/base");
+        Reporter.log(String.format("Grizzly HTTP:%d, HTTPS:%d", plain.getPort(), secure.getPort()),
+                true);
     }
 
     @AfterTest
@@ -181,7 +185,7 @@ public class OpenICFWebSocketTest {
             RemoteConnectionInfoManagerFactory connectionManager =
                     framework.get().getRemoteConnectionInfoManagerFactory();
 
-            RemoteConnectorInfoManager manager = connectionManager.connect(CONNECTION_INFO);
+            RemoteConnectorInfoManager manager = connectionManager.connect(connectionInfo);
 
             int i = 5;
             while (i > 0 && !manager.getRequestDistributor().isOperational()) {
@@ -203,7 +207,7 @@ public class OpenICFWebSocketTest {
         try {
 
             AsyncRemoteConnectorInfoManager manager =
-                    framework.get().getRemoteManager(CONNECTION_INFO);
+                    framework.get().getRemoteManager(connectionInfo);
             Assert.assertNotNull(manager);
 
             ConnectorInfo c = null;
@@ -238,8 +242,8 @@ public class OpenICFWebSocketTest {
                     framework.get().getRemoteConnectionInfoManagerFactory();
 
             RemoteWSFrameworkConnectionInfo unauthenticated =
-                    RemoteWSFrameworkConnectionInfo.newBuilder().setRemoteURI(
-                            URI.create("ws://127.0.0.1:" + PLAIN_PORT + "/base/openicf"))
+                    RemoteWSFrameworkConnectionInfo.newBuilder()
+                            .setRemoteURI(connectionInfo.getRemoteURI())
                             .setPrincipal("unknown").setPassword(
                                     new GuardedString("FAKE".toCharArray())).build();
 
