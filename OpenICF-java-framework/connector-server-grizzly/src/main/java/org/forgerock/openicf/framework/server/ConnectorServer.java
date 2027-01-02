@@ -21,7 +21,7 @@
  * your own identifying information:
  * "Portions Copyrighted [year] [name of copyright owner]"
  *
- * Portions Copyrighted 2025 3A Systems LLC.
+ * Portions Copyright 2025-2026 3A Systems, LLC.
  */
 
 package org.forgerock.openicf.framework.server;
@@ -198,37 +198,26 @@ public class ConnectorServer {
      */
     public void addListener(final String name, final String host, final int port,
             final SSLContextConfigurator contextConfigurator) {
-        if (null != server) {
-
-            final String serverHost =
-                    StringUtil.isNotBlank(host) ? host : NetworkListener.DEFAULT_NETWORK_HOST;
-            final int serverPort = getServerPort(port);
-            
-            if (null != contextConfigurator) {
-                // HTTPS
-                final String listenerName =
-                        StringUtil.isNotBlank(name) ? name : "OpenICF-Secure:" + port;
-                final NetworkListener listenerSecure =
-                        new NetworkListener(listenerName, serverHost, serverPort);
-                listenerSecure.registerAddOn(new OpenICFWebSocketAddOn());
-                listenerSecure.setSecure(true);
-                listenerSecure.setSSLEngineConfig(createSSLConfig(contextConfigurator));
-
-                server.addListener(listenerSecure);
-            } else {
-                // HTTP
-                final String listenerName =
-                        StringUtil.isNotBlank(name) ? name : "OpenICF-Plain:" + port;
-                final NetworkListener listener =
-                        new NetworkListener(listenerName, serverHost, serverPort);
-                listener.registerAddOn(new OpenICFWebSocketAddOn());
-
-                server.addListener(listener);
-            }
-        } else {
+        if (null == server) {
             throw new IllegalStateException(
                     "The init method has to be called before a listener is added");
         }
+        final String serverHost =
+                StringUtil.isNotBlank(host) ? host : NetworkListener.DEFAULT_NETWORK_HOST;
+        final int serverPort = getServerPort(port);
+        final String prefix = contextConfigurator == null ? "OpenICF-Plain:" : "OpenICF-Secure:";
+        final String listenerName = StringUtil.isNotBlank(name) ? name : prefix + port;
+        addListener(new NetworkListener(listenerName, serverHost, serverPort), contextConfigurator);
+    }
+
+    void addListener(final NetworkListener listener,
+            final SSLContextConfigurator contextConfigurator) {
+        listener.registerAddOn(new OpenICFWebSocketAddOn());
+        if (contextConfigurator != null) {
+            listener.setSecure(true);
+            listener.setSSLEngineConfig(createSSLConfig(contextConfigurator));
+        }
+        server.addListener(listener);
     }
 
     private int getServerPort(int serverPort) {

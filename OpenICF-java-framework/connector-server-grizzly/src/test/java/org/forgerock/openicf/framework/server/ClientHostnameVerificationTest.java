@@ -22,7 +22,7 @@ import static org.forgerock.openicf.framework.AsyncConnectorInfoManagerTestBase.
 import static org.forgerock.openicf.framework.AsyncConnectorInfoManagerTestBase.KEY_HASH;
 import static org.forgerock.openicf.framework.AsyncConnectorInfoManagerTestBase.TEST_CONNECTOR_KEY;
 import static org.forgerock.openicf.framework.AsyncConnectorInfoManagerTestBase.buildRemoteWSFrameworkConnectionInfo;
-import static org.forgerock.openicf.framework.AsyncConnectorInfoManagerTestBase.findFreePort;
+import static org.forgerock.openicf.framework.server.OpenICFWebSocketTest.addTestListener;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
@@ -74,8 +74,8 @@ public class ClientHostnameVerificationTest {
 
     private static final long TIMEOUT_SECONDS = 30;
 
-    private final int sanPort = findFreePort();
-    private final int cnOnlyPort = findFreePort();
+    private int sanPort;
+    private int cnOnlyPort;
 
     private ConnectorServer connectorServer;
 
@@ -96,12 +96,14 @@ public class ClientHostnameVerificationTest {
         connectorServer.setConnectorBundleURLs(Arrays.asList(TstConnector.class
                 .getProtectionDomain().getCodeSource().getLocation()));
         connectorServer.init();
-        connectorServer.addListener("san", NetworkListener.DEFAULT_NETWORK_HOST, sanPort,
+        NetworkListener san = addTestListener(connectorServer, "san",
                 serverSSLContext("serverKeystore.jks", truststore));
-        connectorServer.addListener("cn-only", NetworkListener.DEFAULT_NETWORK_HOST, cnOnlyPort,
+        NetworkListener cnOnly = addTestListener(connectorServer, "cn-only",
                 serverSSLContext("serverKeystore-cn-only.jks", truststore));
         connectorServer.setKeyHash(KEY_HASH);
         connectorServer.start();
+        sanPort = san.getPort();
+        cnOnlyPort = cnOnly.getPort();
     }
 
     @AfterTest

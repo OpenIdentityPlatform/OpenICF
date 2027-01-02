@@ -20,10 +20,13 @@
  * with the fields enclosed by brackets [] replaced by
  * your own identifying information:
  * "Portions Copyrighted [year] [name of copyright owner]"
+ *
+ * Portions Copyright 2026 3A Systems, LLC.
  */
 
 package org.forgerock.openicf.framework.server;
 
+import static org.forgerock.openicf.framework.server.OpenICFWebSocketTest.addTestListener;
 import static org.forgerock.openicf.framework.server.OpenICFWebSocketTest.createSSLContext;
 
 import java.util.Arrays;
@@ -65,19 +68,15 @@ public class AsyncRemotePlainConnectorInfoManagerTest extends
         connectorServer.setConnectorBundleURLs(Arrays.asList(TstConnector.class
                 .getProtectionDomain().getCodeSource().getLocation()));
 
-        int plainPort = findFreePort();
-        int securePort = findFreePort();
-        context.setAttribute("plainPort", plainPort);
-        context.setAttribute("securePort", securePort);
-
         connectorServer.init();
-        connectorServer
-                .addListener("grizzly-test", NetworkListener.DEFAULT_NETWORK_HOST, plainPort);
-        connectorServer.addListener("grizzly-secure-test", NetworkListener.DEFAULT_NETWORK_HOST,
-                securePort, createSSLContext(false));
+        NetworkListener plain = addTestListener(connectorServer, "grizzly-test", null);
+        NetworkListener secure = addTestListener(connectorServer, "grizzly-secure-test",
+                createSSLContext(false));
 
         connectorServer.setKeyHash(KEY_HASH);
         connectorServer.start();
+        context.setAttribute("plainPort", plain.getPort());
+        context.setAttribute("securePort", secure.getPort());
         Reporter.log("Grizzly Server Started", true);
         Reporter.log(context.getName() + ": Ready to test", true);
 
